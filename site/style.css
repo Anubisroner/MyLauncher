@@ -97,7 +97,7 @@ h2 { font-size:22px; line-height:1.2; }
 .kinds span:hover { color:var(--text); }
 .kinds :checked + span { background:#ffffff24; color:var(--text); }
 .kinds :focus-visible + span { outline:3px solid var(--accent); outline-offset:2px; }
-#support-form .primary { justify-self:start; }
+#support-form .primary { justify-self:center; }
 #support-form .primary:disabled { opacity:.5; cursor:default; }
 #support-form [role=status] { color:var(--muted); font-weight:600; }
 #support-form [role=status]:empty { display:none; }
