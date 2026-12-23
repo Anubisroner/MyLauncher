@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyLauncher&nbsp;: tous tes jeux PC au même endroit</title>
+<meta name="description" content="MyLauncher réunit tes jeux Steam, Epic, Ubisoft, Battle.net et Rockstar dans une seule fenêtre. Pour Windows 10 et 11.">
+<meta name="theme-color" content="#08090b">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="titlebar">
+  <a id="logo" href="#accueil"><img src="img/logo.png" alt="" width="28" height="28"><span class="brand">My<b>Launcher</b></span></a>
+  <span id="pill" hidden></span>
+</div>
+
+<aside>
+  <nav aria-label="Sections">
+    <a href="#accueil"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Télécharger</a>
+    <a href="#lancer"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>Premier lancement</a>
+    <a href="#nouveautes"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Nouveautés</a>
+  </nav>
+  <p class="brand">My<b>Launcher</b></p>
+</aside>
+
+<main>
+  <section id="accueil" class="welcome">
+    <img class="hero" src="img/icon.png" alt="" width="120" height="120">
+    <h1>Tous tes jeux PC dans une seule fenêtre</h1>
+    <p class="tagline">MyLauncher trouve les jeux installés sur ton PC, affiche leurs jaquettes et les lance d'un clic.</p>
+    <ul class="stores" aria-label="Plateformes reconnues">
+      <li><img src="img/steam.png" alt="Steam" title="Steam"></li>
+      <li><img src="img/epic.png" alt="Epic Games" title="Epic Games"></li>
+      <li><img src="img/ubisoft.png" alt="Ubisoft Connect" title="Ubisoft Connect"></li>
+      <li><img src="img/battlenet.png" alt="Battle.net" title="Battle.net"></li>
+      <li><img src="img/rockstar.png" alt="Rockstar Games" title="Rockstar Games"></li>
+    </ul>
+    <a id="download" class="primary" href="https://github.com/Anubisroner/MyLauncher/releases/latest/download/MyLauncher.exe">
+      <svg class="arrow" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
+      <svg class="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <i class="spin"></i>
+      <span id="download-label">Télécharger</span>
+    </a>
+    <p id="meta">Windows 10 et 11</p>
+    <p id="download-status" role="status"></p>
+    <p class="small">Rien à installer, aucun identifiant demandé.</p>
+  </section>
+
+  <section id="lancer" class="panel">
+    <h2>Premier lancement</h2>
+    <p>Windows affichera sans doute un avertissement SmartScreen. <b>C'est normal</b>&nbsp;: l'appli n'est pas signée, car ce certificat est payant.</p>
+    <ol class="steps">
+      <li>
+        <p>Ouvre <b>MyLauncher.exe</b>. Si ton navigateur bloque le fichier, choisis «&nbsp;Conserver&nbsp;».</p>
+        <div class="demo" aria-hidden="true"><img src="img/logo.png" alt=""><span>MyLauncher.exe</span></div>
+      </li>
+      <li>
+        <p>Dans la fenêtre bleue, clique sur <b>Informations complémentaires</b>.</p>
+        <div class="demo blue" aria-hidden="true"><u>Informations complémentaires</u></div>
+      </li>
+      <li>
+        <p>Clique sur <b>Exécuter quand même</b>. L'appli s'ouvre.</p>
+        <div class="demo blue" aria-hidden="true"><span class="fake">Exécuter quand même</span></div>
+      </li>
+    </ol>
+  </section>
+
+  <section id="nouveautes" class="panel">
+    <h2>Nouveautés</h2>
+    <div id="releases"><p>Chargement…</p></div>
+    <button type="button" id="more" hidden>Voir les versions précédentes</button>
+  </section>
+
+  <footer><a href="https://github.com/Anubisroner/MyLauncher">Code source sur GitHub</a> · PoWeReD bY @NuBi$rONEr</footer>
+</main>
+
+<div id="toasts" aria-hidden="true"></div>
+<script src="app.js"></script>
+</body>
+</html>

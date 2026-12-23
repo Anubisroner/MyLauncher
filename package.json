@@ -1,0 +1,10 @@
+{
+  "name": "mylauncher",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}

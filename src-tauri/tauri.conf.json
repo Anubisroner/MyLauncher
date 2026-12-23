@@ -1,0 +1,17 @@
+{
+  "productName": "MyLauncher",
+  "version": "0.2.0",
+  "identifier": "mylauncher",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "MyLauncher", "decorations": false, "width": 1280, "height": 820, "minWidth": 640, "minHeight": 420 }],
+    "security": { "csp": null, "assetProtocol": { "enable": true, "scope": ["**/*.jpg", "**/*.jpeg", "**/*.png", "**/*.webp"] } }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "windows": { "webviewInstallMode": { "type": "embedBootstrapper" } }
+  }
+}

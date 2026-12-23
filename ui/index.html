@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyLauncher</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="matrix" aria-hidden="true"></canvas>
+<canvas id="thunder" aria-hidden="true"></canvas>
+<div id="snow" aria-hidden="true"><i></i><i></i></div>
+<div id="titlebar" data-tauri-drag-region>
+  <button id="logo" title="À propos de MyLauncher"><img class="app-logo" src="logo.png" alt="À propos"></button>
+  <input id="search" type="search" placeholder="Rechercher des jeux" aria-label="Rechercher">
+  <div id="controls">
+    <button id="info" title="À savoir" aria-label="À savoir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/></svg></button>
+    <button data-window="minimize" title="Réduire">&#x2014;</button>
+    <button data-window="toggleMaximize" title="Agrandir">&#x2610;</button>
+    <button data-window="close" title="Fermer">&#x2715;</button>
+  </div>
+</div>
+<aside>
+  <button id="add" title="Ajouter un jeu"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="lbl">Ajouter un jeu</span></button>
+  <button id="refresh" title="Actualiser"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></span><span class="lbl">Actualiser</span></button>
+  <button id="settings" title="Réglages"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="lbl">Réglages</span></button>
+  <footer class="brand">My<b>Launcher</b></footer>
+</aside>
+<main>
+  <nav id="filters"></nav>
+  <header>
+    <span id="total"></span>
+    <div id="letters" role="group" aria-label="Filtrer par lettre"></div>
+    <input id="zoom" type="range" min="0.5" max="1.4" step="0.05" aria-label="Taille des jaquettes">
+  </header>
+  <div id="grid"></div>
+  <div id="statusbar">
+    <p id="status" role="status"></p>
+    <i class="progress"></i>
+  </div>
+</main>
+<dialog id="editor">
+  <form method="dialog">
+    <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+    <label>Nom <input name="title" required></label>
+    <label>Plateforme (pour le classer dans les filtres) <select name="source"></select></label>
+    <label>Exécutable <span><input name="exe" required><button type="button" data-pick="exe">Parcourir</button></span></label>
+    <label>Arguments de lancement (facultatif) <input name="args" placeholder='ex. --exec="launch Fen"'></label>
+    <p id="exe-hint"></p>
+    <label id="cand-row" hidden>Autres exécutables trouvés <select id="candidates"></select></label>
+    <label>Jaquette <span><input name="cover"><button type="button" data-pick="cover">Parcourir</button></span></label>
+    <label for="url">Ou depuis Internet (URL)</label>
+    <button type="button" id="websearch">🔍 Trouver une jaquette sur Google Images</button>
+    <span class="row"><input id="url" name="url" placeholder="https://…"><button type="button" id="paste">Coller</button></span>
+    <p>Trouve une image (le bouton de recherche ouvre le navigateur), clic droit dessus, « Copier le lien de l’image », puis Coller.</p>
+    <p id="hint" role="status"></p>
+    <img id="preview" alt="Aperçu de la jaquette" hidden>
+    <label class="check"><input type="checkbox" name="hidden"> Masquer ce jeu</label>
+    <menu>
+      <button value="save" class="primary">Enregistrer</button>
+      <button value="cancel" formnovalidate>Annuler</button>
+      <button value="delete" id="delete">Retirer</button>
+    </menu>
+  </form>
+</dialog>
+<dialog id="prefs">
+  <form method="dialog">
+    <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+    <h2>Réglages</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="folders">Dossiers</button>
+      <button type="button" role="tab" data-tab="art">Jaquettes</button>
+      <button type="button" role="tab" data-tab="theme">Thèmes</button>
+    </div>
+    <section data-panel="folders">
+    <p>Les jeux Steam sont trouvés tout seuls. Ajoute les dossiers où sont rangés les autres.</p>
+    <ul id="folders"></ul>
+    <button type="button" id="folder">＋ Ajouter un dossier</button>
+    </section>
+    <section data-panel="art">
+    <p>Pour les obtenir automatiquement, il faut une clé gratuite SteamGridDB :</p>
+    <ol>
+      <li>Clique sur « Obtenir ma clé ».</li>
+      <li>Connecte-toi avec ton compte Steam.</li>
+      <li>Dans Preferences, rubrique API, génère la clé et copie-la.</li>
+      <li>Colle-la ci-dessous.</li>
+    </ol>
+    <button type="button" id="getkey">Obtenir ma clé ↗</button>
+    <input id="key" type="password" placeholder="Colle ta clé ici" aria-label="Clé SteamGridDB">
+    </section>
+    <section data-panel="theme">
+      <label>Thème de l’application
+        <select id="theme"></select>
+      </label>
+      <label class="check" id="anim-row"><input type="checkbox" id="animations"> Activer les animations</label>
+      <div class="taskbar">
+        <button type="button" id="start-shortcut">Ajouter au menu Démarrer…</button>
+        <p class="hint">Crée le raccourci et l'affiche : clic droit dessus › Épingler à Démarrer ou à la barre des tâches (Windows ne permet pas à une appli de s'épingler seule).</p>
+        <button type="button" id="taskbar-icon">Mettre l'icône du thème dans la barre des tâches</button>
+        <p id="taskbar-note"></p>
+      </div>
+    </section>
+    <button class="primary" id="save-prefs">Enregistrer et actualiser</button>
+  </form>
+</dialog>
+<dialog id="about">
+  <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+  <img class="app-logo" src="logo.png" alt="">
+  <div class="brand">My<b>Launcher</b></div>
+  <p id="version"></p>
+  <button type="button" id="check-update">Rechercher une mise à jour</button>
+  <p id="update" role="status"></p>
+  <button type="button" id="show-notes">Voir les nouveautés</button>
+  <p class="stack-title">Langages utilisés</p>
+  <p class="stack" title="Langages et technologies utilisés"><span role="button" tabindex="0">Rust</span><span role="button" tabindex="0">JavaScript</span><span role="button" tabindex="0">HTML</span><span role="button" tabindex="0">CSS</span></p>
+  <p class="built">Construit avec Tauri 2</p>
+  <p><button type="button" id="signature" disabled>PoWeReD bY @NuBi$rONEr</button></p>
+  <p>Vibe codé par Claude IA</p>
+</dialog>
+<dialog id="notes-modal">
+  <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+  <h2 id="notes-title">Nouveautés</h2>
+  <div id="notes-body"></div>
+</dialog>
+<dialog id="secret-modal">
+  <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+  <img class="app-logo" src="logo.png" alt="">
+  <h2 id="secret-title"></h2>
+  <p id="secret-text"></p>
+  <button type="button" class="primary" id="secret-go">Activer le thème</button>
+</dialog>
+<dialog id="info-modal">
+  <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+  <h2>À savoir</h2>
+  <ul>
+    <li><b>Aucun identifiant demandé.</b> Par sécurité et par transparence, MyLauncher ne te demande jamais tes identifiants Steam, Epic, Ubisoft, Battle.net ou Rockstar : il repère seulement les jeux installés sur ton PC.</li>
+    <li><b>Clic droit sur une jaquette.</b> Ouvre la fiche du jeu : nom, jaquette, plateforme, masquer ou retirer.</li>
+    <li><b>Battle.net.</b> Pour la même raison, le raccourci ouvre la page du jeu dans Battle.net sans le lancer directement : il reste à cliquer sur « Jouer ».</li>
+  </ul>
+  <section class="eggs">
+    <h3>✦ Easter eggs</h3>
+    <ol class="hints">
+      <li>Pour qui parle tous les langages, la lumière se fait.</li>
+      <li>Qui cherche mon nom récolte la tempête.</li>
+    </ol>
+  </section>
+</dialog>
+<dialog id="update-modal">
+  <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+  <img class="app-logo" src="logo.png" alt="">
+  <h2>Mise à jour disponible</h2>
+  <p id="update-text"></p>
+  <div id="patchnotes"></div>
+  <progress id="update-bar" max="100" hidden></progress>
+  <button type="button" id="update-now" class="primary">Mettre à jour</button>
+</dialog>
+<div id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

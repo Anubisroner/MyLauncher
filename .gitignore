@@ -1,0 +1,41 @@
+# Dépendances et compilation
+node_modules/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+/compil*/
+/dist/
+
+# Binaires : ils vont dans les Releases, pas dans le code
+*.exe
+*.msi
+*.zip
+
+# Données personnelles et secrets
+/config.json
+/games.json
+/covers/
+steamgriddb_key.txt
+.env
+.env.*
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+
+# Windows, réseau et éditeurs
+Thumbs.db
+desktop.ini
+@eaDir/
+.vscode/
+.idea/
+*.log
+
+/dev_launcher.json
+/mylauncher_dev_tool.json
+
+*.dmp
+*.TMP
+/src-tauri/OUTPUT.TXT
+/INFOS GITHUB.txt

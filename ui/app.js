@@ -1,0 +1,729 @@
+const { invoke, convertFileSrc } = window.__TAURI__.core;
+const { open } = window.__TAURI__.dialog;
+const $ = selector => document.querySelector(selector);
+const editor = $("#editor"), form = editor.querySelector("form");
+const LABELS = { all: "Tous les jeux", recent: "Récents", steam: "Steam", epic: "Epic Games", ubisoft: "Ubisoft", battlenet: "Battle.net", rockstar: "Rockstar", other: "Autres", hidden: "Masqués" };
+// Thèmes disponibles : un thème de plus = une ligne ici et un bloc [data-theme] dans style.css
+const THEMES = [["xbox", "🎮 Xbox"], ["noel", "🎄 Noël"], ["matrix", "💊 Matrix", "matrix"], ["thunder", "⚡ Thunder", "thunder"]];
+const isUnlocked = id => (config.unlocked ?? []).includes(id);
+const availableThemes = () => THEMES.filter(([id, , secret]) => !secret || isUnlocked(id));
+const LOGOS = ["steam", "epic", "ubisoft", "battlenet", "rockstar"]; // onglets affichés avec leur logo (ui/logos/)
+const ORDER = ["all", "recent", "steam", "epic", "ubisoft", "battlenet", "rockstar", "other", "hidden"];
+
+let config = { folders: [], games: [] };
+let filter = "all", letter = null;
+
+// Barre d'état en bas de la fenêtre : un message à la fois, effacé après 12 s (sauf pendant un scan)
+let clearTimer;
+const busy = () => $("#statusbar").classList.contains("busy");
+function settle() {
+  clearTimeout(clearTimer);
+  if (!busy() && $("#status").textContent) clearTimer = setTimeout(() => say(""), 12000);
+}
+function say(text, detail = text) {
+  $("#status").textContent = text;
+  $("#status").title = detail;
+  $("#statusbar").classList.toggle("show", !!text);
+  settle();
+}
+const active = () => config.games.filter(game => !game.manually_removed);
+const matches = (game, key) => key === "hidden" ? game.hidden
+  : !game.hidden && (key === "all" || (key === "recent" ? game.last_played : game.source === key));
+// Lettre de classement : sans accent, « # » pour les chiffres et symboles
+const initial = name => {
+  const first = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase();
+  return /[A-Z]/.test(first) ? first : "#";
+};
+const save = () => invoke("save_config", { config }).catch(say);
+
+function node(tag, props, ...children) {
+  const element = Object.assign(document.createElement(tag), props);
+  element.append(...children);
+  return element;
+}
+
+// Notification de lancement : un seul message à la fois, qui se ferme tout seul.
+function toast(game, text) {
+  const thumb = node("div", { className: "thumb" }, game.name.charAt(0));
+  if (game.cover) thumb.replaceChildren(node("img", { src: convertFileSrc(game.cover), alt: "" }));
+  const label = node("small", {}, text);
+  const element = node("div", { className: "toast busy", role: "status" },
+    thumb, node("div", {}, node("strong", {}, game.name), label), node("i", { className: "bar" }));
+  $("#toasts").replaceChildren(element);
+  return {
+    done(message, kind = "ok", delay = 2200) {
+      element.className = `toast ${kind}`;
+      label.textContent = message;
+      setTimeout(() => element.classList.add("leaving"), delay);
+      setTimeout(() => element.remove(), delay + 300);
+    },
+  };
+}
+
+function card(game) {
+  const cover = node("div", { className: "cover" }, game.name.charAt(0));
+  if (game.cover) {
+    const img = node("img", { src: convertFileSrc(game.cover), loading: "lazy", decoding: "async", alt: "" });
+    img.onerror = () => img.replaceWith(game.name.charAt(0));
+    cover.replaceChildren(img);
+  }
+  if (game.check) cover.append(node("span", { className: "warn", textContent: "⚠", title: "Plusieurs exécutables possibles : vérifie celui-ci (clic droit)" }));
+  return node("button", {
+    className: "game",
+    title: "Clic : lancer · Clic droit : modifier",
+    onclick: async () => {
+      const t = toast(game, "Lancement en cours…");
+      try {
+        await invoke("launch", { game });
+        game.last_played = Date.now();
+        save();
+        tabs();
+        t.done("C’est parti !");
+      } catch (error) {
+        t.done(String(error), "error", 7000);
+      }
+    },
+    oncontextmenu: event => { event.preventDefault(); edit(game); },
+  }, cover, node("span", {}, game.name));
+}
+
+// Onglets : « Tous », « Récents », une plateforme par onglet, « Masqués ». Seuls ceux qui ont des jeux s'affichent.
+function tabs() {
+  const others = [...new Set(active().map(game => game.source))].filter(source => source && !ORDER.includes(source));
+  const keys = [...ORDER.slice(0, -1), ...others, "hidden"]
+    .filter(key => key === "all" || key === "hidden" || active().some(game => matches(game, key)));
+  if (!keys.includes(filter)) filter = "all";
+  $("#filters").replaceChildren(...keys.map(key => {
+    const name = LABELS[key] ?? key, logo = LOGOS.includes(key);
+    return node("button", {
+      className: logo ? "logo-tab" : "",
+      title: `${name} (${active().filter(game => matches(game, key)).length})`,
+      ariaLabel: name,
+      ariaPressed: String(key === filter),
+      onclick: () => { filter = key; letter = null; render(); },
+    }, logo ? node("img", { src: `logos/${key}.png`, alt: "", draggable: false }) : name);
+  }));
+  $("#filters [aria-pressed=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+
+const logoFor = () => ({ noel: "logo-noel.png", matrix: "logo-matrix.png", thunder: "logo-thunder.png" })[config.theme] ?? "logo.png";
+
+// Orage du thème Thunder : éclairs bleutés qui tombent de temps en temps (canvas, ~30 images/s, en pause si caché)
+const storm = (() => {
+  const canvas = $("#thunder"), ctx = canvas.getContext("2d");
+  let bolts = [], timer = 0, nextBolt = 0, resizeTimer = 0, flash = 0;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  // Trait brisé : on déplace le milieu de chaque segment au hasard, de plus en plus finement
+  function jag(x1, y1, x2, y2, spread, depth = 0, out = []) {
+    if (depth > 6 || spread < 1.2) { out.push([x2, y2]); return out; }
+    const mx = (x1 + x2) / 2 + rand(-spread, spread), my = (y1 + y2) / 2 + rand(-spread * .3, spread * .3);
+    jag(x1, y1, mx, my, spread / 2, depth + 1, out); jag(mx, my, x2, y2, spread / 2, depth + 1, out);
+    return out;
+  }
+  function makeBolt() {
+    const x = rand(canvas.width * .05, canvas.width * .95), reach = rand(.35, .95) * canvas.height;
+    const pts = [[x, -10], ...jag(x, -10, x + rand(-120, 120), reach, 90)];
+    const branches = [];
+    for (let i = 0; i < 3; i++) {
+      const from = pts[Math.floor(rand(pts.length * .2, pts.length * .85))];
+      branches.push([from, ...jag(from[0], from[1], from[0] + rand(-160, 160), from[1] + rand(60, 200), 50)]);
+    }
+    return { paths: [pts, ...branches], life: 1 };
+  }
+  function trace(path, width, alpha, blur) {
+    ctx.beginPath(); path.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.lineWidth = width; ctx.strokeStyle = `rgba(190,225,255,${alpha})`;
+    ctx.shadowColor = "#3fa9ff"; ctx.shadowBlur = blur; ctx.stroke();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    for (const bolt of bolts) {
+      const a = Math.max(0, bolt.life);
+      bolt.paths.forEach((path, i) => { trace(path, i ? 1 : 2.4, a * (i ? .6 : 1), 18); if (!i) trace(path, 1, a, 4); });
+    }
+    if (flash > 0.01) { ctx.shadowBlur = 0; ctx.fillStyle = `rgba(120,180,255,${flash * .12})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  }
+  function frame(now) {
+    timer = requestAnimationFrame(frame);
+    if (now >= nextBolt) { bolts.push(makeBolt()); flash = 1; nextBolt = now + rand(1800, 4800); if (Math.random() < .3) setTimeout(() => { bolts.push(makeBolt()); flash = .7; }, 140); }
+    bolts.forEach(bolt => { bolt.life -= .045; });
+    bolts = bolts.filter(bolt => bolt.life > 0);
+    flash *= .85;
+    draw();
+  }
+  function stop() { cancelAnimationFrame(timer); timer = 0; bolts = []; flash = 0; ctx.clearRect(0, 0, canvas.width, canvas.height); }
+  function fit() { canvas.width = innerWidth; canvas.height = innerHeight; }
+  function sync() {
+    stop();
+    if (config.theme !== "thunder") return;
+    fit();
+    if (document.documentElement.dataset.animations === "off") { bolts = [makeBolt()]; bolts[0].life = .35; draw(); bolts = []; return; }
+    nextBolt = performance.now() + 700; timer = requestAnimationFrame(frame);
+  }
+  addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sync, 150); });
+  document.addEventListener("visibilitychange", () => {
+    if (config.theme !== "thunder" || document.documentElement.dataset.animations === "off") return;
+    if (document.hidden) stop(); else sync();
+  });
+  return { sync };
+})();
+
+// Pluie de caractères du thème Matrix : ~24 images/s, en pause si la fenêtre est cachée
+const rain = (() => {
+  const canvas = $("#matrix"), ctx = canvas.getContext("2d");
+  const glyphs = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789";
+  const size = 16;
+  let drops = [], timer = 0, last = 0, resizeTimer = 0;
+  const pick = () => glyphs[Math.floor(Math.random() * glyphs.length)];
+  function resize() {
+    canvas.width = innerWidth; canvas.height = innerHeight;
+    drops = Array.from({ length: Math.ceil(innerWidth / size) }, () => -Math.random() * innerHeight / size);
+    ctx.fillStyle = "#020a05"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = `${size}px "Cascadia Mono", Consolas, monospace`;
+  }
+  function step() {
+    ctx.fillStyle = "rgba(2,10,5,.12)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    drops.forEach((row, i) => {
+      if (row > 0) {
+        ctx.fillStyle = "#d8ffe3"; ctx.fillText(pick(), i * size, row * size);
+        ctx.fillStyle = "#00ff41"; ctx.fillText(pick(), i * size, (row - 1) * size);
+      }
+      drops[i] = row * size > canvas.height && Math.random() > .975 ? 0 : row + 1;
+    });
+  }
+  function frame(now) {
+    timer = requestAnimationFrame(frame);
+    if (now - last < 42) return;
+    last = now; step();
+  }
+  function stop() { cancelAnimationFrame(timer); timer = 0; }
+  function still() { resize(); for (let i = 0; i < 70; i++) step(); }
+  function sync() {
+    stop();
+    if (config.theme !== "matrix") return;
+    if (document.documentElement.dataset.animations === "off") return still();
+    resize(); timer = requestAnimationFrame(frame);
+  }
+  addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sync, 150); });
+  document.addEventListener("visibilitychange", () => {
+    if (config.theme !== "matrix" || document.documentElement.dataset.animations === "off") return;
+    document.hidden ? stop() : (timer ||= requestAnimationFrame(frame));
+  });
+  return { sync };
+})();
+
+// Écran du premier lancement : repris des couleurs et du logo du thème actif
+function welcome() {
+  const step = (icon, text) => node("li", {}, node("span", { className: "ico" }, icon), text);
+  return node("section", { className: "welcome" },
+    node("img", { className: "app-logo hero", src: logoFor(), alt: "" }),
+    node("p", { className: "kicker" }, "Bienvenue sur"),
+    node("div", { className: "brand big" }, "My", node("b", {}, "Launcher")),
+    node("p", { className: "tagline" }, "Tous tes jeux, au même endroit."),
+    node("ul", { className: "steps" },
+      step("📁", "Choisis tes dossiers de jeux"),
+      step("✨", "On trouve tes jeux et leurs jaquettes"),
+      step("🎮", "Tu n’as plus qu’à jouer")),
+    node("button", { className: "primary cta", textContent: "Commencer", onclick: openPrefs }),
+    node("small", {}, "Steam, Epic, Ubisoft, Battle.net et Rockstar sont détectés automatiquement."));
+}
+
+const collator = new Intl.Collator("fr", { numeric: true }); // créé une fois : bien plus rapide que localeCompare
+
+function render() {
+  tabs();
+  const query = $("#search").value.trim().toLowerCase();
+  let games = active().filter(game => matches(game, filter) && game.name.toLowerCase().includes(query));
+
+  const present = new Set(games.map(game => initial(game.name)));
+  if (letter && !present.has(letter)) letter = null;
+  $("#letters").replaceChildren(...["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(char => node("button", {
+    textContent: char, disabled: !present.has(char), ariaPressed: String(char === letter),
+    onclick: () => { letter = letter === char ? null : char; render(); },
+  })));
+  if (letter) games = games.filter(game => initial(game.name) === letter);
+
+  games = filter === "recent"
+    ? games.sort((a, b) => b.last_played - a.last_played).slice(0, 24)
+    : games.sort((a, b) => collator.compare(a.name, b.name));
+  $("#grid").replaceChildren(...games.map(card));
+
+  const empty = !active().length;
+  document.body.classList.toggle("empty", empty);
+  $("#grid").classList.toggle("empty", empty);
+  $("#total").textContent = empty ? "" : `${LABELS[filter] ?? filter} · ${games.length} jeu${games.length > 1 ? "x" : ""}`;
+  if (empty) $("#grid").replaceChildren(welcome());
+}
+
+function edit(game) {
+  const isNew = !game;
+  game ??= { name: "", exe: "", cover: null, hidden: false, source: "other" };
+  form.elements.title.value = game.name;
+  form.elements.exe.value = game.exe;
+  // Plateforme : celle détectée, modifiable à la main (le jeu se range alors dans le bon filtre)
+  const platforms = ORDER.filter(key => !["all", "recent", "hidden"].includes(key));
+  if (!platforms.includes(game.source)) platforms.push(game.source);
+  form.elements.source.replaceChildren(...platforms.map(key =>
+    node("option", { value: key, textContent: key === "other" ? "Aucune (Autres)" : LABELS[key] ?? key })));
+  form.elements.source.value = game.source || "other";
+  form.elements.cover.value = game.cover ?? "";
+  form.elements.hidden.checked = game.hidden;
+  form.elements.args.value = game.args ?? "";
+  form.elements.url.value = "";
+  $("#cand-row").hidden = true;
+  $("#exe-hint").textContent = game.check ? "Plusieurs exécutables possibles dans ce dossier : vérifie celui-ci." : "";
+  if (!isNew) {
+    invoke("list_exes", { folders: config.folders, exe: game.exe }).then(list => {
+      const others = list.filter(path => path.toLowerCase() !== game.exe.toLowerCase());
+      $("#candidates").replaceChildren(
+        node("option", { value: "", textContent: "Choisir un autre exécutable…" }),
+        ...others.map(path => node("option", { value: path, textContent: path.split("\\").slice(-3).join("\\") })));
+      $("#cand-row").hidden = !others.length;
+    }).catch(() => {});
+  }
+  $("#hint").textContent = "";
+  preview();
+  $("#delete").hidden = isNew;
+  editor.returnValue = "cancel";
+  editor.onclose = async () => {
+    // Échap ou croix : rien à enregistrer
+    if (!["save", "delete"].includes(editor.returnValue)) return;
+    if (editor.returnValue === "delete") {
+      // Conservé dans le fichier pour que le scan ne le repropose pas
+      Object.assign(game, { hidden: true, manually_removed: true });
+    } else {
+      const exe = form.elements.exe.value.trim();
+      // Un autre exécutable ne doit plus passer par l'ancien identifiant Steam
+      if (!isNew && exe !== game.exe) delete game.steam_appid;
+      Object.assign(game, {
+        name: form.elements.title.value.trim(), exe,
+        cover: form.elements.cover.value.trim() || null,
+        hidden: form.elements.hidden.checked,
+      });
+      delete game.check;
+      const source = form.elements.source.value;
+      if (source !== (game.source || "other")) {
+        // Plateforme choisie à la main : le jeu se lance par son exécutable, sans l'ancien lancement automatique
+        for (const key of ["steam_appid", "store_id", "uri"]) delete game[key];
+        game.source = source;
+      }
+      const args = form.elements.args.value.trim();
+      if (args) game.args = args; else delete game.args;
+      if (isNew) config.games.push(game);
+    }
+    await save();
+    render();
+  };
+  editor.showModal();
+}
+
+editor.addEventListener("click", async event => {
+  const kind = event.target.dataset.pick;
+  if (!kind) return;
+  const extensions = kind === "exe" ? ["exe"] : ["jpg", "jpeg", "png", "webp"];
+  const path = await open({ filters: [{ name: kind, extensions }] });
+  if (path) form.elements[kind].value = path;
+  preview();
+});
+
+$("#add").onclick = () => edit();
+$("#candidates").onchange = event => { if (event.target.value) form.elements.exe.value = event.target.value; };
+
+document.querySelectorAll("[data-window]").forEach(button => {
+  button.onclick = () => window.__TAURI__.window.getCurrentWindow()[button.dataset.window]();
+});
+
+document.querySelectorAll(".close").forEach(button => {
+  button.onclick = () => button.closest("dialog").close("cancel");
+});
+
+function preview() {
+  const path = form.elements.cover.value.trim();
+  $("#preview").hidden = !path;
+  if (path) $("#preview").src = convertFileSrc(path);
+}
+
+async function useUrl() {
+  const url = form.elements.url.value.trim();
+  if (!url) return;
+  const submit = form.querySelector('[value="save"]');
+  submit.disabled = true;
+  $("#hint").textContent = "Téléchargement de l’image…";
+  try {
+    form.elements.cover.value = await invoke("cover_from_url", { name: form.elements.title.value, url });
+    $("#hint").textContent = "";
+    preview();
+  } catch (error) {
+    $("#hint").textContent = String(error);
+  }
+  submit.disabled = false;
+}
+
+$("#websearch").onclick = () => {
+  const name = form.elements.title.value.trim();
+  if (!name) { $("#hint").textContent = "Saisis d’abord le nom du jeu."; return; }
+  invoke("search_cover", { name }).catch(error => { $("#hint").textContent = String(error); });
+};
+form.elements.url.onchange = useUrl;
+form.elements.cover.onchange = preview;
+$("#paste").onclick = async () => {
+  try {
+    form.elements.url.value = (await window.__TAURI__.clipboardManager.readText()).trim();
+    useUrl();
+  } catch {
+    $("#hint").textContent = "Le presse-papiers ne contient pas de texte.";
+  }
+};
+
+// Retire les jeux Steam présents plusieurs fois (même identifiant), en gardant le plus ancien.
+function dedupe() {
+  const seen = new Set();
+  const before = config.games.length;
+  config.games = config.games.filter(game => {
+    const id = game.steam_appid ?? game.store_id;
+    if (!id) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return before - config.games.length;
+}
+
+async function refresh() {
+  const button = $("#refresh");
+  if (button.disabled) return;
+  button.disabled = true;
+  $("#statusbar").classList.add("busy");
+  let failure = "";
+  try {
+    say("Recherche des jeux…");
+    const duplicates = dedupe();
+    const detected = await invoke("scan", {
+      folders: config.folders,
+      known: config.games.map(game => game.exe),
+      appids: config.games.map(game => game.steam_appid ?? game.store_id).filter(Boolean),
+      roots: config.games.map(game => game.root).filter(Boolean),
+    });
+    const idOf = game => game.steam_appid ?? game.store_id;
+    const key = path => path.toLowerCase().replaceAll("/", "\\").replace(/\\+$/, "");
+    const names = {};
+    const found = [], counts = {};
+    for (const item of detected) {
+      if (item.source !== "other") {
+        counts[item.source] = (counts[item.source] ?? 0) + 1;
+        (names[item.source] ??= []).push(item.name);
+      }
+      const root = item.root ? key(item.root) : "";
+      if (!item.already) { found.push(item); continue; }
+      delete item.already;
+      // Déjà dans la liste : on corrige seulement sa plateforme et ses infos de lancement
+      const existing = config.games.find(game => (idOf(item) && idOf(game) === idOf(item))
+        || key(game.exe) === key(item.exe)
+        || (game.root && key(game.root) === root)
+        || (root && key(game.exe).startsWith(root + "\\")));
+      // Le dossier d'installation est mémorisé : le jeu reste reconnu même si on change son nom ou son exécutable
+      if (existing) existing.root ??= item.root;
+      if (existing?.source === "other") {
+        existing.source = item.source;
+        for (const key of ["uri", "store_id", "steam_appid"]) if (item[key] && !existing[key]) existing[key] = item[key];
+      }
+    }
+    config.games.push(...found);
+    // Jeux désinstallés : leur dossier (ou exécutable) n'existe plus alors que le disque est joignable
+    const inFolders = path => config.folders.some(folder => key(path).startsWith(key(folder) + "\\"));
+    const tracked = config.games.filter(game => !found.includes(game) && (game.root || idOf(game) || inFolders(game.exe)));
+    const gone = await invoke("missing", { paths: tracked.map(game => game.root || game.exe) }).catch(() => []);
+    const removed = tracked.filter((game, index) => gone[index]);
+    config.games = config.games.filter(game => !removed.includes(game));
+    const detail = Object.entries(counts).map(([source, count]) => `${LABELS[source] ?? source} ${count} (${names[source].join(", ")})`).join(" · ");
+    const summary = Object.entries(counts).map(([source, count]) => `${LABELS[source] ?? source} ${count}`).join(" · ") || "aucune plateforme";
+    await save();
+    render();
+    const missing = active().filter(game => !game.cover);
+    for (const [index, game] of missing.entries()) {
+      say(`Jaquettes : ${index + 1}/${missing.length} (${game.name})`);
+      try {
+        game.cover = await invoke("fetch_cover", { game, key: config.api_key ?? "" });
+      } catch (error) { failure = ` · ${error}`; }
+    }
+    await save();
+    render();
+    const without = active().filter(game => !game.cover).length;
+    const text = `${found.length} nouveau(x) jeu(x)${removed.length ? `, ${removed.length} désinstallé(s) retiré(s)` : ""}, ${without} sans jaquette${duplicates ? `, ${duplicates} doublon(s) retiré(s)` : ""}`;
+    say(`${text} · détecté : ${summary}${failure}`, `${text}\nDétecté : ${detail || "rien"}${failure}`);
+  } catch (error) {
+    say(String(error));
+  } finally {
+    button.disabled = false;
+    $("#statusbar").classList.remove("busy");
+    settle();
+  }
+}
+
+function listFolders() {
+  $("#folders").replaceChildren(...config.folders.map(folder => node("li", {}, folder,
+    node("button", {
+      type: "button", textContent: "✕", title: "Retirer ce dossier",
+      onclick: () => { config.folders = config.folders.filter(f => f !== folder); save(); listFolders(); },
+    }))));
+}
+
+let currentTab = "folders";
+
+function showTab(name) {
+  currentTab = name;
+  $("#save-prefs").textContent = name === "theme" ? "Terminé" : "Enregistrer et actualiser";
+  document.querySelectorAll("[data-tab]").forEach(tab => { tab.ariaSelected = String(tab.dataset.tab === name); });
+  document.querySelectorAll("[data-panel]").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+}
+
+// Un nouveau thème = une <option> dans index.html et un bloc [data-theme] dans style.css
+function applyTheme(shortcuts = false) {
+  // Un thème secret n'existe que s'il est débloqué
+  if (THEMES.some(([id, , secret]) => id === config.theme && secret && !isUnlocked(id))) config.theme = "xbox";
+  $("#theme").replaceChildren(...availableThemes().map(([id, label]) => node("option", { value: id, textContent: label })));
+  document.documentElement.dataset.theme = config.theme ?? "xbox";
+  $("#theme").value = config.theme ?? "xbox";
+  // Thèmes animés : la case a priorité, même si Windows réduit les animations
+  const animated = ["noel", "matrix", "thunder"].includes(config.theme);
+  $("#anim-row").hidden = !animated;
+  $("#animations").checked = config.animations ?? true;
+  document.documentElement.dataset.animations = (config.animations ?? true) ? "on" : "off";
+  invoke("set_app_icon", { theme: config.theme ?? "xbox" }).catch(() => {});
+  const logo = logoFor();
+  document.querySelectorAll(".app-logo").forEach(img => { img.src = logo; });
+  rain.sync();
+  storm.sync();
+}
+
+function openPrefs() {
+  showTab("folders");
+  listFolders();
+  $("#key").value = config.api_key ?? "";
+  $("#prefs").returnValue = "";
+  $("#prefs").showModal();
+}
+
+$("#refresh").onclick = refresh;
+document.querySelectorAll("[data-tab]").forEach(tab => { tab.onclick = () => showTab(tab.dataset.tab); });
+$("#start-shortcut").onclick = async () => {
+  const button = $("#start-shortcut"), note = $("#taskbar-note");
+  button.disabled = true;
+  try {
+    await invoke("create_start_shortcut", { theme: config.theme ?? "xbox" });
+    note.textContent = "Raccourci créé dans le menu Démarrer. Fais un clic droit dessus pour l'épingler.";
+  } catch (error) { note.textContent = String(error); }
+  finally { button.disabled = false; }
+};
+// Icône des raccourcis (barre des tâches épinglée, Bureau, Démarrer) : uniquement sur demande
+$("#taskbar-icon").onclick = async () => {
+  const button = $("#taskbar-icon"), note = $("#taskbar-note");
+  button.disabled = true; note.textContent = "…";
+  try {
+    const count = await invoke("apply_shortcut_icon", { theme: config.theme ?? "xbox" });
+    note.textContent = count
+      ? `Icône appliquée à ${count} raccourci${count > 1 ? "s" : ""}. Si la barre des tâches garde l'ancienne, elle se met à jour dans quelques secondes ou au prochain lancement.`
+      : "Aucun raccourci trouvé. Épingle d'abord MyLauncher (clic droit sur son icône dans la barre des tâches › Épingler), puis reclique ici.";
+  } catch (error) { note.textContent = String(error); }
+  finally { button.disabled = false; }
+};
+$("#theme").onchange = event => { config.theme = event.target.value; applyTheme(true); save(); };
+$("#animations").onchange = event => { config.animations = event.target.checked; applyTheme(); save(); };
+function showUpdate(info) {
+  const modal = $("#update-modal"), text = $("#update-text"), bar = $("#update-bar"), notes = $("#patchnotes");
+  const buttons = modal.querySelectorAll("#update-now, .close");
+  text.textContent = `La version ${info.latest} est disponible (tu utilises la ${info.current}).`;
+  // Patch notes de chaque version manquée, de la plus récente à la plus ancienne
+  notes.replaceChildren(...info.releases.filter(release => release.notes.length).map(release => node("div", {},
+    node("h3", { textContent: release.date ? `${release.version} — ${release.date}` : release.version }),
+    node("ul", {}, ...release.notes.map(line => node("li", { textContent: line }))))));
+  notes.hidden = !notes.children.length;
+  bar.hidden = true;
+  buttons.forEach(button => { button.disabled = false; });
+  $("#update-now").onclick = async () => {
+    buttons.forEach(button => { button.disabled = true; });
+    text.textContent = "Téléchargement de la mise à jour…";
+    bar.hidden = false; bar.removeAttribute("value");
+    const stop = await window.__TAURI__.event.listen("update-progress", ({ payload }) => {
+      if (payload.total) { bar.value = Math.round(payload.done / payload.total * 100); text.textContent = `Téléchargement… ${bar.value} %`; }
+    });
+    try {
+      await invoke("install_update", { url: info.url, sha256: info.sha256 });
+      text.textContent = "Mise à jour installée, redémarrage…";
+    } catch (error) {
+      text.textContent = String(error);
+      bar.hidden = true;
+      buttons.forEach(button => { button.disabled = false; });
+    } finally { stop(); }
+  };
+  modal.showModal();
+}
+// Mises à jour : latest.json sur GitHub. `quiet` = vérification au démarrage (silencieuse si rien de neuf).
+async function checkUpdate(quiet = false) {
+  const out = $("#update"), button = $("#check-update");
+  button.disabled = true;
+  if (!quiet) out.textContent = "Vérification…";
+  try {
+    const info = await invoke("check_update");
+    out.textContent = info.newer ? `Nouvelle version disponible : ${info.latest}` : `À jour (dernière version : ${info.latest})`;
+    out.dataset.state = info.newer ? "new" : "ok";
+    if (info.newer) {
+      if (!quiet) $("#about").close();
+      showUpdate(info);
+    }
+  } catch (error) {
+    out.textContent = quiet ? "" : String(error);
+    out.dataset.state = "error";
+  } finally {
+    button.disabled = false;
+  }
+}
+$("#check-update").onclick = () => checkUpdate();
+// Revoir le patch note de la version installée
+$("#show-notes").onclick = async () => {
+  const button = $("#show-notes"), body = $("#notes-body");
+  button.disabled = true;
+  try {
+    const { installed, current } = await invoke("check_update");
+    $("#notes-title").textContent = installed ? `Nouveautés de la ${installed.version}` : "Nouveautés";
+    body.replaceChildren(installed
+      ? node("ul", {}, ...installed.notes.map(line => node("li", { textContent: line })))
+      : node("p", { textContent: `Pas de nouveautés enregistrées pour la version ${current}.` }));
+    $("#about").close();
+    $("#notes-modal").showModal();
+  } catch (error) {
+    $("#update").textContent = String(error);
+    $("#update").dataset.state = "error";
+  } finally { button.disabled = false; }
+};
+$("#info").onclick = () => $("#info-modal").showModal();
+// Easter egg : allumer les quatre langages révèle la signature, qui débloque le thème Matrix
+const langs = [...document.querySelectorAll("#about .stack span")];
+function lightLang(span) {
+  span.classList.toggle("lit");
+  $("#signature").disabled = !langs.every(item => item.classList.contains("lit"));
+  $("#about").classList.toggle("secret", !$("#signature").disabled);
+}
+langs.forEach(span => {
+  span.onclick = () => lightLang(span);
+  span.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); lightLang(span); } };
+});
+// Débloque un thème caché et félicite (ou rappelle qu'il l'est déjà)
+let unlocking = "matrix";
+function unlock(id) {
+  unlocking = id;
+  const already = isUnlocked(id);
+  if (!already) { config.unlocked = [...(config.unlocked ?? []), id]; applyTheme(); save(); }
+  $("#secret-title").textContent = already ? "Déjà débloqué" : "Bravo !";
+  $("#secret-text").textContent = already
+    ? "Tu as déjà débloqué ce thème : tu le retrouves dans Réglages › Thèmes."
+    : "Bravo, tu as débloqué un nouveau thème : tu le retrouves dans Réglages › Thèmes.";
+  $("#secret-go").hidden = config.theme === id;
+  $("#secret-modal").querySelector("img").src = `logo-${id}.png`;
+  $("#about").close();
+  $("#secret-modal").showModal();
+}
+$("#signature").onclick = () => unlock("matrix");
+$("#secret-go").onclick = () => {
+  config.theme = unlocking; applyTheme(true); save();
+  $("#secret-modal").close();
+};
+$("#logo").onclick = async () => {
+  langs.forEach(span => span.classList.remove("lit"));
+  $("#signature").disabled = true;
+  $("#about").classList.remove("secret");
+  $("#version").textContent = `Version ${await window.__TAURI__.app.getVersion()}`;
+  $("#about").showModal();
+};
+$("#settings").onclick = openPrefs;
+$("#getkey").onclick = () => invoke("open_key_page").catch(say);
+$("#key").onchange = event => { config.api_key = event.target.value.trim(); save(); };
+$("#prefs form").onsubmit = async () => {
+  config.api_key = $("#key").value.trim();
+  await save();
+  // L'onglet Thèmes s'applique en direct : inutile de relancer la détection des jeux
+  if (currentTab !== "theme") refresh();
+};
+$("#folder").onclick = async () => {
+  const path = await open({ directory: true });
+  if (!path || config.folders.includes(path)) return;
+  config.folders.push(path);
+  await save();
+  listFolders();
+};
+
+function applyScale() {
+  const scale = config.card_scale ?? 0.7;
+  $("#zoom").value = scale;
+  document.documentElement.style.setProperty("--card", `${Math.round(scale * 240)}px`);
+}
+$("#zoom").oninput = event => { config.card_scale = Number(event.target.value); applyScale(); };
+$("#zoom").onchange = save;
+let searchTimer;
+$("#search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 90); }; // pas de rendu à chaque frappe
+// Easter egg : le nom du créateur dans la recherche, puis Entrée
+$("#search").onkeydown = event => {
+  if (event.key !== "Enter" || !["anubisroner", "@nubi$roner"].includes($("#search").value.trim().toLowerCase())) return;
+  event.preventDefault(); // sinon l'Entrée « clique » aussitôt sur le bouton qui prend le focus dans la modale
+  $("#search").value = ""; $("#search").blur(); render();
+  unlock("thunder");
+};
+document.addEventListener("keydown", event => {
+  if (event.ctrlKey && event.key.toLowerCase() === "f") { event.preventDefault(); $("#search").focus(); }
+});
+
+invoke("load_config").then(loaded => { config = loaded; applyTheme(); applyScale(); render(); checkUpdate(true); }, say);
+
+// Manette (ROG Ally…) : croix ou stick = déplacer, A = lancer, X = modifier, B = fermer, LB/RB = changer d'onglet
+const held = {};
+let polling = false;
+
+function press(key) {
+  const dialog = document.querySelector("dialog[open]");
+  if (key === "b") { dialog?.close("cancel"); return; }
+  if (dialog) { if (key === "a") document.activeElement?.click(); return; }
+  if (key === "lb" || key === "rb") {
+    const buttons = [...document.querySelectorAll("#filters button")];
+    const index = buttons.findIndex(button => button.ariaPressed === "true");
+    buttons[(index + (key === "rb" ? 1 : buttons.length - 1)) % buttons.length]?.click();
+    return;
+  }
+  const cards = [...document.querySelectorAll(".game")];
+  if (!cards.length) { if (key === "a") document.querySelector(".welcome .cta")?.click(); return; }
+  const index = cards.findIndex(card => card.classList.contains("pad"));
+  if (index < 0) { cards[0].classList.add("pad"); cards[0].focus(); return; }
+  if (key === "a") { cards[index].click(); return; }
+  if (key === "x") { cards[index].dispatchEvent(new MouseEvent("contextmenu", { cancelable: true })); return; }
+  const columns = getComputedStyle($("#grid")).gridTemplateColumns.split(" ").length;
+  const step = { left: -1, right: 1, up: -columns, down: columns }[key];
+  const next = cards[Math.max(0, Math.min(cards.length - 1, index + step))];
+  cards[index].classList.remove("pad");
+  next.classList.add("pad");
+  next.focus();
+  next.scrollIntoView({ block: "nearest" });
+}
+
+function poll() {
+  const pad = [...navigator.getGamepads()].find(Boolean);
+  if (pad && document.hasFocus()) {
+    const [x = 0, y = 0] = pad.axes;
+    const on = i => pad.buttons[i]?.pressed;
+    const now = performance.now();
+    const state = {
+      left: on(14) || x < -0.6, right: on(15) || x > 0.6, up: on(12) || y < -0.6, down: on(13) || y > 0.6,
+      a: on(0), b: on(1), x: on(2), lb: on(4), rb: on(5),
+    };
+    for (const [key, pressed] of Object.entries(state)) {
+      if (!pressed) { delete held[key]; continue; }
+      if (!held[key]) { held[key] = { next: now + 380 }; press(key); }
+      else if (["left", "right", "up", "down"].includes(key) && now > held[key].next) { held[key].next = now + 110; press(key); }
+    }
+  }
+  requestAnimationFrame(poll);
+}
+
+function startPad() { if (!polling) { polling = true; poll(); } }
+addEventListener("gamepadconnected", startPad);
+if ([...navigator.getGamepads()].some(Boolean)) startPad();
+document.addEventListener("mousemove", () => document.querySelector(".game.pad")?.classList.remove("pad"));
