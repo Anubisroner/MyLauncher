@@ -1,12 +1,20 @@
+// Interface de MyLauncher. Le moteur (détection, lancement, fichiers) est en Rust : on l'appelle avec invoke().
+// Chargés à côté : effects.js (décors animés), support.js (formulaire de support) et gamepad.js (manette).
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { open } = window.__TAURI__.dialog;
 const $ = selector => document.querySelector(selector);
 const editor = $("#editor"), form = editor.querySelector("form");
 const LABELS = { all: "Tous les jeux", recent: "Récents", steam: "Steam", epic: "Epic Games", ubisoft: "Ubisoft", battlenet: "Battle.net", rockstar: "Rockstar", other: "Autres", hidden: "Masqués" };
-// Thèmes disponibles : un thème de plus = une ligne ici et un bloc [data-theme] dans style.css
-const THEMES = [["xbox", "🎮 Xbox"], ["noel", "🎄 Noël"], ["matrix", "💊 Matrix", "matrix"], ["thunder", "⚡ Thunder", "thunder"]];
+// Thèmes : en ajouter un = une ligne ici et un bloc [data-theme] dans style.css. `secret` = à débloquer par un easter egg.
+const THEMES = [
+  { id: "xbox", label: "🎮 Xbox", logo: "logo.png" },
+  { id: "noel", label: "🎄 Noël", logo: "logo-noel.png", animated: true },
+  { id: "matrix", label: "💊 Matrix", logo: "logo-matrix.png", animated: true, secret: true },
+  { id: "thunder", label: "⚡ Thunder", logo: "logo-thunder.png", animated: true, secret: true },
+];
 const isUnlocked = id => (config.unlocked ?? []).includes(id);
-const availableThemes = () => THEMES.filter(([id, , secret]) => !secret || isUnlocked(id));
+const availableThemes = () => THEMES.filter(theme => !theme.secret || isUnlocked(theme.id));
+const currentTheme = () => availableThemes().find(theme => theme.id === config.theme) ?? THEMES[0];
 const LOGOS = ["steam", "epic", "ubisoft", "battlenet", "rockstar"]; // onglets affichés avec leur logo (ui/logos/)
 const ORDER = ["all", "recent", "steam", "epic", "ubisoft", "battlenet", "rockstar", "other", "hidden"];
 
@@ -60,6 +68,7 @@ function toast(game, text) {
   };
 }
 
+/* ───── Grille et filtres ───── */
 function card(game) {
   const cover = node("div", { className: "cover" }, game.name.charAt(0));
   if (game.cover) {
@@ -106,118 +115,11 @@ function tabs() {
   $("#filters [aria-pressed=true]")?.scrollIntoView({ inline: "nearest", block: "nearest" });
 }
 
-const logoFor = () => ({ noel: "logo-noel.png", matrix: "logo-matrix.png", thunder: "logo-thunder.png" })[config.theme] ?? "logo.png";
-
-// Orage du thème Thunder : éclairs bleutés qui tombent de temps en temps (canvas, ~30 images/s, en pause si caché)
-const storm = (() => {
-  const canvas = $("#thunder"), ctx = canvas.getContext("2d");
-  let bolts = [], timer = 0, nextBolt = 0, resizeTimer = 0, flash = 0;
-  const rand = (a, b) => a + Math.random() * (b - a);
-  // Trait brisé : on déplace le milieu de chaque segment au hasard, de plus en plus finement
-  function jag(x1, y1, x2, y2, spread, depth = 0, out = []) {
-    if (depth > 6 || spread < 1.2) { out.push([x2, y2]); return out; }
-    const mx = (x1 + x2) / 2 + rand(-spread, spread), my = (y1 + y2) / 2 + rand(-spread * .3, spread * .3);
-    jag(x1, y1, mx, my, spread / 2, depth + 1, out); jag(mx, my, x2, y2, spread / 2, depth + 1, out);
-    return out;
-  }
-  function makeBolt() {
-    const x = rand(canvas.width * .05, canvas.width * .95), reach = rand(.35, .95) * canvas.height;
-    const pts = [[x, -10], ...jag(x, -10, x + rand(-120, 120), reach, 90)];
-    const branches = [];
-    for (let i = 0; i < 3; i++) {
-      const from = pts[Math.floor(rand(pts.length * .2, pts.length * .85))];
-      branches.push([from, ...jag(from[0], from[1], from[0] + rand(-160, 160), from[1] + rand(60, 200), 50)]);
-    }
-    return { paths: [pts, ...branches], life: 1 };
-  }
-  function trace(path, width, alpha, blur) {
-    ctx.beginPath(); path.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-    ctx.lineWidth = width; ctx.strokeStyle = `rgba(190,225,255,${alpha})`;
-    ctx.shadowColor = "#3fa9ff"; ctx.shadowBlur = blur; ctx.stroke();
-  }
-  function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineJoin = "round"; ctx.lineCap = "round";
-    for (const bolt of bolts) {
-      const a = Math.max(0, bolt.life);
-      bolt.paths.forEach((path, i) => { trace(path, i ? 1 : 2.4, a * (i ? .6 : 1), 18); if (!i) trace(path, 1, a, 4); });
-    }
-    if (flash > 0.01) { ctx.shadowBlur = 0; ctx.fillStyle = `rgba(120,180,255,${flash * .12})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-  }
-  function frame(now) {
-    timer = requestAnimationFrame(frame);
-    if (now >= nextBolt) { bolts.push(makeBolt()); flash = 1; nextBolt = now + rand(1800, 4800); if (Math.random() < .3) setTimeout(() => { bolts.push(makeBolt()); flash = .7; }, 140); }
-    bolts.forEach(bolt => { bolt.life -= .045; });
-    bolts = bolts.filter(bolt => bolt.life > 0);
-    flash *= .85;
-    draw();
-  }
-  function stop() { cancelAnimationFrame(timer); timer = 0; bolts = []; flash = 0; ctx.clearRect(0, 0, canvas.width, canvas.height); }
-  function fit() { canvas.width = innerWidth; canvas.height = innerHeight; }
-  function sync() {
-    stop();
-    if (config.theme !== "thunder") return;
-    fit();
-    if (document.documentElement.dataset.animations === "off") { bolts = [makeBolt()]; bolts[0].life = .35; draw(); bolts = []; return; }
-    nextBolt = performance.now() + 700; timer = requestAnimationFrame(frame);
-  }
-  addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sync, 150); });
-  document.addEventListener("visibilitychange", () => {
-    if (config.theme !== "thunder" || document.documentElement.dataset.animations === "off") return;
-    if (document.hidden) stop(); else sync();
-  });
-  return { sync };
-})();
-
-// Pluie de caractères du thème Matrix : ~24 images/s, en pause si la fenêtre est cachée
-const rain = (() => {
-  const canvas = $("#matrix"), ctx = canvas.getContext("2d");
-  const glyphs = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789";
-  const size = 16;
-  let drops = [], timer = 0, last = 0, resizeTimer = 0;
-  const pick = () => glyphs[Math.floor(Math.random() * glyphs.length)];
-  function resize() {
-    canvas.width = innerWidth; canvas.height = innerHeight;
-    drops = Array.from({ length: Math.ceil(innerWidth / size) }, () => -Math.random() * innerHeight / size);
-    ctx.fillStyle = "#020a05"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.font = `${size}px "Cascadia Mono", Consolas, monospace`;
-  }
-  function step() {
-    ctx.fillStyle = "rgba(2,10,5,.12)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    drops.forEach((row, i) => {
-      if (row > 0) {
-        ctx.fillStyle = "#d8ffe3"; ctx.fillText(pick(), i * size, row * size);
-        ctx.fillStyle = "#00ff41"; ctx.fillText(pick(), i * size, (row - 1) * size);
-      }
-      drops[i] = row * size > canvas.height && Math.random() > .975 ? 0 : row + 1;
-    });
-  }
-  function frame(now) {
-    timer = requestAnimationFrame(frame);
-    if (now - last < 42) return;
-    last = now; step();
-  }
-  function stop() { cancelAnimationFrame(timer); timer = 0; }
-  function still() { resize(); for (let i = 0; i < 70; i++) step(); }
-  function sync() {
-    stop();
-    if (config.theme !== "matrix") return;
-    if (document.documentElement.dataset.animations === "off") return still();
-    resize(); timer = requestAnimationFrame(frame);
-  }
-  addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sync, 150); });
-  document.addEventListener("visibilitychange", () => {
-    if (config.theme !== "matrix" || document.documentElement.dataset.animations === "off") return;
-    document.hidden ? stop() : (timer ||= requestAnimationFrame(frame));
-  });
-  return { sync };
-})();
-
 // Écran du premier lancement : repris des couleurs et du logo du thème actif
 function welcome() {
   const step = (icon, text) => node("li", {}, node("span", { className: "ico" }, icon), text);
   return node("section", { className: "welcome" },
-    node("img", { className: "app-logo hero", src: logoFor(), alt: "" }),
+    node("img", { className: "app-logo hero", src: currentTheme().logo, alt: "" }),
     node("p", { className: "kicker" }, "Bienvenue sur"),
     node("div", { className: "brand big" }, "My", node("b", {}, "Launcher")),
     node("p", { className: "tagline" }, "Tous tes jeux, au même endroit."),
@@ -256,6 +158,7 @@ function render() {
   if (empty) $("#grid").replaceChildren(welcome());
 }
 
+/* ───── Fiche d'un jeu ───── */
 function edit(game) {
   const isNew = !game;
   game ??= { name: "", exe: "", cover: null, hidden: false, source: "other" };
@@ -376,12 +279,16 @@ $("#paste").onclick = async () => {
   }
 };
 
-// Retire les jeux Steam présents plusieurs fois (même identifiant), en gardant le plus ancien.
+/* ───── Détection des jeux ───── */
+// Identifiant du jeu chez sa plateforme, s'il en a un
+const idOf = game => game.steam_appid ?? game.store_id;
+
+// Retire les jeux présents plusieurs fois (même identifiant), en gardant le plus ancien.
 function dedupe() {
   const seen = new Set();
   const before = config.games.length;
   config.games = config.games.filter(game => {
-    const id = game.steam_appid ?? game.store_id;
+    const id = idOf(game);
     if (!id) return true;
     if (seen.has(id)) return false;
     seen.add(id);
@@ -402,10 +309,10 @@ async function refresh() {
     const detected = await invoke("scan", {
       folders: config.folders,
       known: config.games.map(game => game.exe),
-      appids: config.games.map(game => game.steam_appid ?? game.store_id).filter(Boolean),
+      appids: config.games.map(idOf).filter(Boolean),
       roots: config.games.map(game => game.root).filter(Boolean),
     });
-    const idOf = game => game.steam_appid ?? game.store_id;
+    // Chemins comparables : minuscules, « \ » partout, sans barre finale
     const key = path => path.toLowerCase().replaceAll("/", "\\").replace(/\\+$/, "");
     const names = {};
     const found = [], counts = {};
@@ -426,7 +333,7 @@ async function refresh() {
       if (existing) existing.root ??= item.root;
       if (existing?.source === "other") {
         existing.source = item.source;
-        for (const key of ["uri", "store_id", "steam_appid"]) if (item[key] && !existing[key]) existing[key] = item[key];
+        for (const field of ["uri", "store_id", "steam_appid"]) if (item[field] && !existing[field]) existing[field] = item[field];
       }
     }
     config.games.push(...found);
@@ -461,6 +368,7 @@ async function refresh() {
   }
 }
 
+/* ───── Réglages et thèmes ───── */
 function listFolders() {
   $("#folders").replaceChildren(...config.folders.map(folder => node("li", {}, folder,
     node("button", {
@@ -478,23 +386,20 @@ function showTab(name) {
   document.querySelectorAll("[data-panel]").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
 }
 
-// Un nouveau thème = une <option> dans index.html et un bloc [data-theme] dans style.css
-function applyTheme(shortcuts = false) {
-  // Un thème secret n'existe que s'il est débloqué
-  if (THEMES.some(([id, , secret]) => id === config.theme && secret && !isUnlocked(id))) config.theme = "xbox";
-  $("#theme").replaceChildren(...availableThemes().map(([id, label]) => node("option", { value: id, textContent: label })));
-  document.documentElement.dataset.theme = config.theme ?? "xbox";
-  $("#theme").value = config.theme ?? "xbox";
-  // Thèmes animés : la case a priorité, même si Windows réduit les animations
-  const animated = ["noel", "matrix", "thunder"].includes(config.theme);
-  $("#anim-row").hidden = !animated;
-  $("#animations").checked = config.animations ?? true;
-  document.documentElement.dataset.animations = (config.animations ?? true) ? "on" : "off";
-  invoke("set_app_icon", { theme: config.theme ?? "xbox" }).catch(() => {});
-  const logo = logoFor();
-  document.querySelectorAll(".app-logo").forEach(img => { img.src = logo; });
-  rain.sync();
-  storm.sync();
+function applyTheme() {
+  const theme = currentTheme(), animations = config.animations ?? true;
+  config.theme = theme.id; // un thème inconnu ou plus débloqué redevient Xbox
+  $("#theme").replaceChildren(...availableThemes().map(({ id, label }) => node("option", { value: id, textContent: label })));
+  $("#theme").value = theme.id;
+  // La case a priorité, même si Windows réduit les animations
+  $("#anim-row").hidden = !theme.animated;
+  $("#animations").checked = animations;
+  document.documentElement.dataset.theme = theme.id;
+  document.documentElement.dataset.animations = animations ? "on" : "off";
+  document.querySelectorAll(".app-logo").forEach(img => { img.src = theme.logo; });
+  invoke("set_app_icon", { theme: theme.id }).catch(() => {});
+  rain.set(theme.id === "matrix", animations);
+  storm.set(theme.id === "thunder", animations);
 }
 
 function openPrefs() {
@@ -511,7 +416,7 @@ $("#start-shortcut").onclick = async () => {
   const button = $("#start-shortcut"), note = $("#taskbar-note");
   button.disabled = true;
   try {
-    await invoke("create_start_shortcut", { theme: config.theme ?? "xbox" });
+    await invoke("create_start_shortcut", { theme: currentTheme().id });
     note.textContent = "Raccourci créé dans le menu Démarrer. Fais un clic droit dessus pour l'épingler.";
   } catch (error) { note.textContent = String(error); }
   finally { button.disabled = false; }
@@ -521,15 +426,17 @@ $("#taskbar-icon").onclick = async () => {
   const button = $("#taskbar-icon"), note = $("#taskbar-note");
   button.disabled = true; note.textContent = "…";
   try {
-    const count = await invoke("apply_shortcut_icon", { theme: config.theme ?? "xbox" });
+    const count = await invoke("apply_shortcut_icon", { theme: currentTheme().id });
     note.textContent = count
       ? `Icône appliquée à ${count} raccourci${count > 1 ? "s" : ""}. Si la barre des tâches garde l'ancienne, elle se met à jour dans quelques secondes ou au prochain lancement.`
       : "Aucun raccourci trouvé. Épingle d'abord MyLauncher (clic droit sur son icône dans la barre des tâches › Épingler), puis reclique ici.";
   } catch (error) { note.textContent = String(error); }
   finally { button.disabled = false; }
 };
-$("#theme").onchange = event => { config.theme = event.target.value; applyTheme(true); save(); };
+$("#theme").onchange = event => { config.theme = event.target.value; applyTheme(); save(); };
 $("#animations").onchange = event => { config.animations = event.target.checked; applyTheme(); save(); };
+
+/* ───── Mises à jour et nouveautés ───── */
 function showUpdate(info) {
   const modal = $("#update-modal"), text = $("#update-text"), bar = $("#update-bar"), notes = $("#patchnotes");
   const buttons = modal.querySelectorAll("#update-now, .close");
@@ -559,6 +466,7 @@ function showUpdate(info) {
   };
   modal.showModal();
 }
+
 // Mises à jour : latest.json sur GitHub. `quiet` = vérification au démarrage (silencieuse si rien de neuf).
 async function checkUpdate(quiet = false) {
   const out = $("#update"), button = $("#check-update");
@@ -579,6 +487,7 @@ async function checkUpdate(quiet = false) {
     button.disabled = false;
   }
 }
+
 $("#check-update").onclick = () => checkUpdate();
 // Revoir le patch note de la version installée
 $("#show-notes").onclick = async () => {
@@ -597,13 +506,24 @@ $("#show-notes").onclick = async () => {
     $("#update").dataset.state = "error";
   } finally { button.disabled = false; }
 };
+
 $("#info").onclick = () => $("#info-modal").showModal();
+
+// Support : le formulaire lui-même est géré par support.js
+document.querySelectorAll("[data-support]").forEach(button => {
+  button.onclick = () => {
+    $("#about").close();
+    $("#support-form [role=status]").textContent = "";
+    $("#support").showModal();
+  };
+});
+
+/* ───── Easter eggs et À propos ───── */
 // Easter egg : allumer les quatre langages révèle la signature, qui débloque le thème Matrix
 const langs = [...document.querySelectorAll("#about .stack span")];
 function lightLang(span) {
   span.classList.toggle("lit");
   $("#signature").disabled = !langs.every(item => item.classList.contains("lit"));
-  $("#about").classList.toggle("secret", !$("#signature").disabled);
 }
 langs.forEach(span => {
   span.onclick = () => lightLang(span);
@@ -620,22 +540,23 @@ function unlock(id) {
     ? "Tu as déjà débloqué ce thème : tu le retrouves dans Réglages › Thèmes."
     : "Bravo, tu as débloqué un nouveau thème : tu le retrouves dans Réglages › Thèmes.";
   $("#secret-go").hidden = config.theme === id;
-  $("#secret-modal").querySelector("img").src = `logo-${id}.png`;
+  $("#secret-modal").querySelector("img").src = THEMES.find(theme => theme.id === id).logo;
   $("#about").close();
   $("#secret-modal").showModal();
 }
 $("#signature").onclick = () => unlock("matrix");
 $("#secret-go").onclick = () => {
-  config.theme = unlocking; applyTheme(true); save();
+  config.theme = unlocking; applyTheme(); save();
   $("#secret-modal").close();
 };
+
 $("#logo").onclick = async () => {
   langs.forEach(span => span.classList.remove("lit"));
   $("#signature").disabled = true;
-  $("#about").classList.remove("secret");
   $("#version").textContent = `Version ${await window.__TAURI__.app.getVersion()}`;
   $("#about").showModal();
 };
+
 $("#settings").onclick = openPrefs;
 $("#getkey").onclick = () => invoke("open_key_page").catch(say);
 $("#key").onchange = event => { config.api_key = event.target.value.trim(); save(); };
@@ -653,6 +574,7 @@ $("#folder").onclick = async () => {
   listFolders();
 };
 
+/* ───── Taille des jaquettes, recherche et démarrage ───── */
 function applyScale() {
   const scale = config.card_scale ?? 0.7;
   $("#zoom").value = scale;
@@ -660,6 +582,7 @@ function applyScale() {
 }
 $("#zoom").oninput = event => { config.card_scale = Number(event.target.value); applyScale(); };
 $("#zoom").onchange = save;
+
 let searchTimer;
 $("#search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 90); }; // pas de rendu à chaque frappe
 // Easter egg : le nom du créateur dans la recherche, puis Entrée
@@ -674,56 +597,3 @@ document.addEventListener("keydown", event => {
 });
 
 invoke("load_config").then(loaded => { config = loaded; applyTheme(); applyScale(); render(); checkUpdate(true); }, say);
-
-// Manette (ROG Ally…) : croix ou stick = déplacer, A = lancer, X = modifier, B = fermer, LB/RB = changer d'onglet
-const held = {};
-let polling = false;
-
-function press(key) {
-  const dialog = document.querySelector("dialog[open]");
-  if (key === "b") { dialog?.close("cancel"); return; }
-  if (dialog) { if (key === "a") document.activeElement?.click(); return; }
-  if (key === "lb" || key === "rb") {
-    const buttons = [...document.querySelectorAll("#filters button")];
-    const index = buttons.findIndex(button => button.ariaPressed === "true");
-    buttons[(index + (key === "rb" ? 1 : buttons.length - 1)) % buttons.length]?.click();
-    return;
-  }
-  const cards = [...document.querySelectorAll(".game")];
-  if (!cards.length) { if (key === "a") document.querySelector(".welcome .cta")?.click(); return; }
-  const index = cards.findIndex(card => card.classList.contains("pad"));
-  if (index < 0) { cards[0].classList.add("pad"); cards[0].focus(); return; }
-  if (key === "a") { cards[index].click(); return; }
-  if (key === "x") { cards[index].dispatchEvent(new MouseEvent("contextmenu", { cancelable: true })); return; }
-  const columns = getComputedStyle($("#grid")).gridTemplateColumns.split(" ").length;
-  const step = { left: -1, right: 1, up: -columns, down: columns }[key];
-  const next = cards[Math.max(0, Math.min(cards.length - 1, index + step))];
-  cards[index].classList.remove("pad");
-  next.classList.add("pad");
-  next.focus();
-  next.scrollIntoView({ block: "nearest" });
-}
-
-function poll() {
-  const pad = [...navigator.getGamepads()].find(Boolean);
-  if (pad && document.hasFocus()) {
-    const [x = 0, y = 0] = pad.axes;
-    const on = i => pad.buttons[i]?.pressed;
-    const now = performance.now();
-    const state = {
-      left: on(14) || x < -0.6, right: on(15) || x > 0.6, up: on(12) || y < -0.6, down: on(13) || y > 0.6,
-      a: on(0), b: on(1), x: on(2), lb: on(4), rb: on(5),
-    };
-    for (const [key, pressed] of Object.entries(state)) {
-      if (!pressed) { delete held[key]; continue; }
-      if (!held[key]) { held[key] = { next: now + 380 }; press(key); }
-      else if (["left", "right", "up", "down"].includes(key) && now > held[key].next) { held[key].next = now + 110; press(key); }
-    }
-  }
-  requestAnimationFrame(poll);
-}
-
-function startPad() { if (!polling) { polling = true; poll(); } }
-addEventListener("gamepadconnected", startPad);
-if ([...navigator.getGamepads()].some(Boolean)) startPad();
-document.addEventListener("mousemove", () => document.querySelector(".game.pad")?.classList.remove("pad"));

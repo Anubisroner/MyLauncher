@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Sécurité : la page n'exécute que ses propres fichiers et n'envoie rien ailleurs qu'au script Google du support -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>MyLauncher&nbsp;: tous tes jeux PC au même endroit</title>
 <meta name="description" content="MyLauncher réunit tes jeux Steam, Epic, Ubisoft, Battle.net et Rockstar dans une seule fenêtre. Pour Windows 10 et 11.">
 <meta name="theme-color" content="#08090b">
 <link rel="icon" href="favicon.ico">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="snow" aria-hidden="true"><i></i><i></i></div>
 <div id="titlebar">
-  <a id="logo" href="#accueil"><img src="img/logo.png" alt="" width="28" height="28"><span class="brand">My<b>Launcher</b></span></a>
+  <a id="logo" href="#accueil"><img class="app-logo" src="img/logo.png" alt="" width="28" height="28"><span class="brand">My<b>Launcher</b></span></a>
   <div class="bar-end">
     <span id="pill" hidden></span>
     <a id="github" href="https://github.com/Anubisroner/MyLauncher" target="_blank" rel="noopener" title="Voir le projet sur GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7l-5 5 5 5M15.5 7l5 5-5 5"/></svg>GitHub</a>
@@ -23,13 +28,14 @@
     <a href="#accueil"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Télécharger</a>
     <a href="#lancer"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>Premier lancement</a>
     <a href="#nouveautes"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Nouveautés</a>
+    <a href="#support"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Support</a>
   </nav>
   <p class="brand">My<b>Launcher</b></p>
 </aside>
 
 <main>
   <section id="accueil" class="welcome">
-    <img class="hero" src="img/icon.png" alt="" width="120" height="120">
+    <img class="app-logo hero" src="img/icon.png" alt="" width="120" height="120">
     <h1>Tous tes jeux PC dans une seule fenêtre</h1>
     <p class="tagline">MyLauncher trouve les jeux installés sur ton PC, affiche leurs jaquettes et les lance d'un clic.</p>
     <ul class="stores" aria-label="Plateformes reconnues">
@@ -42,7 +48,6 @@
     <a id="download" class="primary" href="https://github.com/Anubisroner/MyLauncher/releases/latest/download/MyLauncher.exe">
       <svg class="arrow" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>
       <svg class="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-      <i class="spin"></i>
       <span id="download-label">Télécharger</span>
     </a>
     <p id="meta">Windows 10 et 11</p>
@@ -56,7 +61,7 @@
     <ol class="steps">
       <li>
         <p>Ouvre <b>MyLauncher.exe</b>. Si ton navigateur bloque le fichier, choisis «&nbsp;Conserver&nbsp;».</p>
-        <div class="demo" aria-hidden="true"><img src="img/logo.png" alt=""><span>MyLauncher.exe</span></div>
+        <div class="demo" aria-hidden="true"><img class="app-logo" src="img/logo.png" alt=""><span>MyLauncher.exe</span></div>
       </li>
       <li>
         <p>Dans la fenêtre bleue, clique sur <b>Informations complémentaires</b>.</p>
@@ -75,10 +80,37 @@
     <button type="button" id="more" hidden>Voir les versions précédentes</button>
   </section>
 
+  <!-- Envoyé par support.js au script Google support/Code.gs, qui le transmet par mail -->
+  <section id="support" class="panel">
+    <h2>Un bug, une idée&nbsp;?</h2>
+    <p>Écris-moi directement ici, sans créer de compte.</p>
+    <form id="support-form">
+      <fieldset class="kinds">
+        <legend>Type de message</legend>
+        <label><input type="radio" name="kind" value="bug" checked><span>Signaler un bug</span></label>
+        <label><input type="radio" name="kind" value="idee"><span>Proposer une idée</span></label>
+      </fieldset>
+      <label>Titre <input name="title" required minlength="3" maxlength="100" autocomplete="off"></label>
+      <label>Ton message <textarea name="message" required minlength="10" maxlength="4000" rows="6"></textarea></label>
+      <div class="field">Captures d'écran (facultatif, 4 maximum)
+        <button type="button" class="pick">Ajouter des images</button>
+        <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        <p class="small">Tu peux aussi en coller une avec Ctrl+V.</p>
+        <ul class="shots"></ul>
+      </div>
+      <label>Version de MyLauncher (facultatif) <input name="version" maxlength="20" autocomplete="off"></label>
+      <label>Ton e-mail ou pseudo (facultatif, pour te répondre) <input name="contact" maxlength="100" autocomplete="off"></label>
+      <input name="website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p role="status"></p>
+      <button class="primary">Envoyer</button>
+    </form>
+  </section>
+
   <footer>Vibe codé par Claude IA · PoWeReD bY @NuBi$rONEr</footer>
 </main>
 
 <div id="toasts" aria-hidden="true"></div>
+<script src="support.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

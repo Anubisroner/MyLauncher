@@ -24,6 +24,10 @@ Clique sur **Informations complémentaires**, puis sur **Exécuter quand même**
 
 Les données sont enregistrées dans `%APPDATA%\mylauncher`.
 
+## Un bug, une idée ?
+
+Passe par « Support » dans l'application ou par le [formulaire du site](https://anubisroner.github.io/MyLauncher/#support), sans créer de compte.
+
 ## Développement
 
 Prérequis : [Node.js](https://nodejs.org), [Rust](https://rustup.rs) et les Build Tools Visual Studio avec la charge C++.
@@ -42,6 +46,8 @@ En mode développement, les données vont dans `%APPDATA%\mylauncher_dev`.
 |---|---|
 | `ui/` | Interface (HTML, CSS, JavaScript) |
 | `src-tauri/` | Moteur de l'application (Rust, Tauri 2) |
+| `support/` | Script qui transmet par mail les messages du formulaire de support |
+| `.github/` | Publication automatique du site |
 | `site/` | Site de présentation, publié sur GitHub Pages, et `latest.json` lu par les mises à jour |
 
 ## Licence

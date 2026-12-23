@@ -24,6 +24,7 @@
   <button id="add" title="Ajouter un jeu"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="lbl">Ajouter un jeu</span></button>
   <button id="refresh" title="Actualiser"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></span><span class="lbl">Actualiser</span></button>
   <button id="settings" title="Réglages"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="lbl">Réglages</span></button>
+  <button data-support title="Support"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></span><span class="lbl">Support</span></button>
   <footer class="brand">My<b>Launcher</b></footer>
 </aside>
 <main>
@@ -103,6 +104,28 @@
     <button class="primary" id="save-prefs">Enregistrer et actualiser</button>
   </form>
 </dialog>
+<dialog id="support">
+  <form id="support-form" method="dialog">
+    <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+    <h2>Un bug, une idée ?</h2>
+    <label>Type de message <select name="kind">
+      <option value="bug">Signaler un bug</option>
+      <option value="idee">Proposer une idée</option>
+    </select></label>
+    <label>Titre <input name="title" required minlength="3" maxlength="100" autocomplete="off"></label>
+    <label>Ton message <textarea name="message" required minlength="10" maxlength="4000" rows="6"></textarea></label>
+    <div class="field">Captures d'écran (facultatif, 4 maximum)
+      <button type="button" class="pick">Ajouter des images</button>
+      <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <p class="note">Tu peux aussi en coller une avec Ctrl+V.</p>
+      <ul class="shots"></ul>
+    </div>
+    <label>Ton e-mail ou pseudo (facultatif, pour te répondre) <input name="contact" maxlength="100" autocomplete="off"></label>
+    <input name="website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p role="status"></p>
+    <button class="primary">Envoyer</button>
+  </form>
+</dialog>
 <dialog id="about">
   <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
   <img class="app-logo" src="logo.png" alt="">
@@ -111,6 +134,7 @@
   <button type="button" id="check-update">Rechercher une mise à jour</button>
   <p id="update" role="status"></p>
   <button type="button" id="show-notes">Voir les nouveautés</button>
+  <button type="button" data-support>Support</button>
   <p class="stack-title">Langages utilisés</p>
   <p class="stack" title="Langages et technologies utilisés"><span role="button" tabindex="0">Rust</span><span role="button" tabindex="0">JavaScript</span><span role="button" tabindex="0">HTML</span><span role="button" tabindex="0">CSS</span></p>
   <p class="built">Construit avec Tauri 2</p>
@@ -155,6 +179,9 @@
   <button type="button" id="update-now" class="primary">Mettre à jour</button>
 </dialog>
 <div id="toasts" aria-live="polite"></div>
+<script src="effects.js"></script>
 <script src="app.js"></script>
+<script src="support.js"></script>
+<script src="gamepad.js"></script>
 </body>
 </html>

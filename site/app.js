@@ -58,6 +58,7 @@ async function loadManifest() {
     if (version) {
       $("#pill").textContent = `v${version}`;
       $("#pill").hidden = false;
+      $("#support-form [name=version]").placeholder = `ex. ${version}`;
     }
     const bytes = Number(manifest.size);
     if (bytes > 100_000) size = `${(bytes / 1_048_576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
