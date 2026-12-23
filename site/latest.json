@@ -1,0 +1,129 @@
+{
+  "version": "0.8.0",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.8.0/MyLauncher-0.8.0.zip",
+  "sha256": "a0440ffeeccde21872a93954347ed97e10ccf9029e3ec8418b72821f7b0e5717",
+  "size": 8139776,
+  "history": [
+    {
+      "version": "0.8.0",
+      "date": "23/12/2026",
+      "notes": [
+        "Déploiement sur Github."
+      ]
+    },
+    {
+      "version": "0.7.11",
+      "date": "20/12/2026",
+      "notes": [
+        "<<A Propos>> mit à jour."
+      ]
+    },
+    {
+      "version": "0.7.10",
+      "date": "20/12/2026",
+      "notes": [
+        "Ecriture \"MyLauncher\" refaites."
+      ]
+    },
+    {
+      "version": "0.7.9",
+      "date": "20/12/2026",
+      "notes": [
+        "Menu  \"A savoir\" dispo après le premier scan."
+      ]
+    },
+    {
+      "version": "0.7.8",
+      "date": "20/12/2026",
+      "notes": [
+        "Fiche d'un jeu : plus de barre de défilement horizontale quand les jaquettes sont agrandies."
+      ]
+    },
+    {
+      "version": "0.7.7",
+      "date": "18/12/2026",
+      "notes": [
+        "Nouveau bouton dans <<Réglages-Thèmes>> pour modifier l'icône de la barre des tâches."
+      ]
+    },
+    {
+      "version": "0.7.6",
+      "date": "18/12/2026",
+      "notes": []
+    },
+    {
+      "version": "0.7.5",
+      "date": "18/12/2026",
+      "notes": [
+        "<<A savoir>> complété"
+      ]
+    },
+    {
+      "version": "0.7.4",
+      "date": "18/12/2026",
+      "notes": []
+    },
+    {
+      "version": "0.7.3",
+      "date": "18/12/2026",
+      "notes": [
+        "Pour qui parle tous les langages, la lumière se fait..."
+      ]
+    },
+    {
+      "version": "0.7.2",
+      "date": "18/12/2026",
+      "notes": [
+        "Bouton pour revoir le dernier patchnote"
+      ]
+    },
+    {
+      "version": "0.7.1",
+      "date": "18/12/2026",
+      "notes": [
+        "Pour qui parle tous les langages, la lumière se fait"
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "date": "18/12/2026",
+      "notes": []
+    },
+    {
+      "version": "0.6.1",
+      "date": "18/12/2026",
+      "notes": [
+        "Mise à jour en un clic, avec les nouveautés affichées avant d'installer",
+        "Logos des plateformes dans les filtres (Steam, Epic, Ubisoft, Battle.net, Rockstar)",
+        "Nombre de jeux affiché au-dessus de la liste, curseur de taille des jaquettes sur sa propre ligne",
+        "Choix de la plateforme d'un jeu dans sa fiche de modification",
+        "Détection des jeux Epic Games plus fiable",
+        "Écran d'accueil épuré : le menu de gauche reste vide tant qu'aucun jeu n'est trouvé",
+        "Zone de messages en bas de la fenêtre, visible seulement quand c'est utile",
+        "Filtre alphabétique plus lisible : les lettres disponibles ressortent bien",
+        "Nouveau bouton ⓘ « À savoir » : aucun identifiant de plateforme n'est demandé",
+        "Langages utilisés indiqués dans « À propos »",
+        "Texte et icônes plus nets, plus proches de l'application Xbox",
+        "Recherche et tri des jeux plus rapides",
+        "Correction d'un défaut d'affichage du menu de gauche"
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "date": "18/12/2026",
+      "notes": []
+    },
+    {
+      "version": "0.5.0",
+      "date": "18/12/2026",
+      "notes": [
+        "Mise à jour en un clic depuis l'appli, avec la liste des nouveautés",
+        "Détection automatique des jeux Steam, Epic, Ubisoft, Rockstar et Battle.net",
+        "Thèmes Xbox et Noël (neige et guirlandes animées, désactivables)",
+        "Onglet Récents, filtre alphabétique et navigation à la manette",
+        "Adapté aux petits écrans, comme la ROG Ally",
+        "Zone de messages en bas de la fenêtre, visible seulement quand c'est utile"
+      ]
+    }
+  ]
+}
