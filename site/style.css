@@ -17,6 +17,10 @@ svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke
 #logo { display:flex; align-items:center; gap:10px; border-radius:8px; }
 #logo .brand { font-size:19px; }
 #pill { padding:4px 14px; border-radius:20px; background:var(--panel); border:1px solid #ffffff1f; font-size:13px; font-weight:600; color:var(--muted); }
+.bar-end { display:flex; align-items:center; gap:10px; }
+#github { display:flex; align-items:center; gap:8px; padding:5px 14px; border-radius:20px; background:#ffffff14; border:1px solid #ffffff1f; font-size:14px; font-weight:600; transition:background .2s, border-color .2s; }
+#github:hover { background:#ffffff24; border-color:var(--accent); }
+#github svg { width:17px; height:17px; stroke:var(--accent); stroke-width:2.2; }
 .brand { font-weight:800; font-style:italic; letter-spacing:-.5px; text-shadow:0 0 18px #7ed32166; }
 .brand b { padding-right:.12em; background:linear-gradient(120deg,#c6ff6b,var(--accent) 45%,#2f9e44); -webkit-background-clip:text; background-clip:text; color:transparent; }
 
@@ -84,8 +88,6 @@ h2 { font-size:22px; line-height:1.2; }
 #more { justify-self:center; padding:9px 18px; border:1px solid #ffffff1f; border-radius:20px; background:transparent; color:inherit; font:inherit; font-size:15px; cursor:pointer; }
 #more:hover { background:#ffffff14; }
 footer { padding:8px; text-align:center; font-size:13px; color:var(--muted); }
-footer a { text-decoration:underline; text-underline-offset:3px; }
-footer a:hover { color:var(--text); }
 
 /* Notification, identique à celle de l'appli */
 #toasts { position:fixed; left:50%; top:calc(var(--bar) + 14px); transform:translateX(-50%); z-index:30; pointer-events:none; }
@@ -112,6 +114,10 @@ footer a:hover { color:var(--text); }
   .primary { min-width:0; width:100%; }
   .release { grid-template-columns:minmax(0,1fr); }
   .release > div { display:flex; align-items:baseline; gap:10px; }
+}
+@media (max-width:480px) {
+  #titlebar { padding:0 14px; }
+  #pill { display:none; } /* la version est déjà sous le bouton Télécharger */
 }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior:auto; }
