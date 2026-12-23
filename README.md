@@ -1,10 +1,12 @@
 # MyLauncher
 
+> 🤖 Projet **vibe codé par Claude IA**, l'assistant d'Anthropic.
+
 Tous tes jeux PC dans une seule application Windows, rapide et sans installation.
 
 **[Télécharger la dernière version](https://github.com/Anubisroner/MyLauncher/releases/latest/download/MyLauncher.exe)** · [Site officiel](https://anubisroner.github.io/MyLauncher/)
 
-![Capture de MyLauncher](docs/capture.jpg)
+![Capture de MyLauncher](docs/capture.png)
 
 ## Fonctionnalités
 
@@ -41,7 +43,6 @@ En mode développement, les données vont dans `%APPDATA%\mylauncher_dev`.
 | `ui/` | Interface (HTML, CSS, JavaScript) |
 | `src-tauri/` | Moteur de l'application (Rust, Tauri 2) |
 | `site/` | Site de présentation, publié sur GitHub Pages, et `latest.json` lu par les mises à jour |
-| `mylauncher_dev_tool.pyw` | Outil de développement : lancer, compiler et publier une version |
 
 ## Licence
 

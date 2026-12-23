@@ -39,3 +39,10 @@ desktop.ini
 *.TMP
 /src-tauri/OUTPUT.TXT
 /INFOS GITHUB.txt
+
+# Outils personnels, gardés sur le PC
+/logo/
+/installer-et-compiler.ps1
+/COMPILER.cmd
+/mylauncher_dev_tool.pyw
+/patchnotes.json
