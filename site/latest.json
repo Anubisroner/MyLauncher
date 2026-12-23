@@ -1,9 +1,16 @@
 {
-  "version": "0.8.1",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.8.1/MyLauncher-0.8.1.zip",
-  "sha256": "d56f0aebfb3338a23d08b060d6ca74038cb8d52dea144555cbbf809f6e4a2c4e",
+  "version": "0.9.0",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.9.0/MyLauncher-0.9.0.zip",
+  "sha256": "7b54e4221d122a0c0e23666475fa069560008e00d0d62c51b47feb3f3b883361",
   "size": 8139776,
   "history": [
+    {
+      "version": "0.9.0",
+      "date": "23/12/2026",
+      "notes": [
+        "Nouveau menu Support sur le site et l'appli."
+      ]
+    },
     {
       "version": "0.8.1",
       "date": "23/12/2026",
