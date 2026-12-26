@@ -186,6 +186,7 @@ function edit(game) {
     }).catch(() => {});
   }
   $("#hint").textContent = "";
+  resetFinder(game);
   preview();
   $("#delete").hidden = isNew;
   editor.returnValue = "cancel";
@@ -227,6 +228,7 @@ editor.addEventListener("click", async event => {
   const extensions = kind === "exe" ? ["exe"] : ["jpg", "jpeg", "png", "webp"];
   const path = await open({ filters: [{ name: kind, extensions }] });
   if (path) form.elements[kind].value = path;
+  if (path && kind === "cover") choose(null);
   preview();
 });
 
@@ -243,9 +245,106 @@ document.querySelectorAll(".close").forEach(button => {
 
 function preview() {
   const path = form.elements.cover.value.trim();
-  $("#preview").hidden = !path;
-  if (path) $("#preview").src = convertFileSrc(path);
+  $("#preview").hidden = !path && !chosen;
+  if (chosen) $("#preview").src = chosen.thumb;
+  else if (path) $("#preview").src = convertFileSrc(path);
 }
+
+// Jaquettes : Google Images dans une fenêtre de l'appli (picker.rs), ou liste de Steam et SteamGridDB (covers.rs).
+// L'image choisie n'est téléchargée qu'au moment d'enregistrer.
+let chosen = null, finderGame = null, searchId = 0;
+
+function choose(cover) {
+  chosen = cover;
+  document.querySelectorAll("#covers button").forEach(tile => { tile.ariaPressed = String(tile.cover === cover); });
+}
+
+function resetFinder(game) {
+  searchId++; // une recherche encore en cours est ignorée
+  finderGame = game;
+  $("#finder").hidden = true;
+  $("#cover-link").open = false;
+  $("#cover-query").value = "";
+  $("#covers").replaceChildren();
+  choose(null);
+}
+
+function coverTile(cover) {
+  const img = node("img", { src: cover.thumb, alt: "", loading: "lazy", decoding: "async", referrerPolicy: "no-referrer" });
+  const tile = node("button", { type: "button", title: cover.name, ariaLabel: `Jaquette : ${cover.name}`, ariaPressed: "false", cover }, img);
+  img.onerror = () => tile.remove();
+  tile.onclick = () => { choose(cover); $("#hint").textContent = ""; preview(); };
+  return tile;
+}
+
+async function findCovers() {
+  const query = $("#cover-query").value.trim(), status = $("#finder-status");
+  if (!query) { status.textContent = "Écris le nom du jeu à chercher."; $("#cover-query").focus(); return; }
+  const id = ++searchId, key = config.api_key ?? "";
+  // L'identifiant Steam donne la bonne jaquette à coup sûr, sauf si on cherche un autre nom
+  const appid = query === finderGame.name ? finderGame.steam_appid ?? null : null;
+  status.textContent = "Recherche des jaquettes…";
+  $("#covers").replaceChildren();
+  choose(null);
+  preview();
+  try {
+    const { covers, notice } = await invoke("find_covers", { query, appid, key });
+    if (id !== searchId) return;
+    $("#covers").replaceChildren(...covers.map(coverTile));
+    const result = covers.length ? "Clique sur une jaquette, puis sur Enregistrer." : "Aucune jaquette trouvée : essaie un nom plus court ou le nom anglais.";
+    const advice = notice ?? (key ? "" : "Pour en avoir beaucoup plus, ajoute ta clé gratuite dans Réglages › Jaquettes.");
+    status.textContent = `${result} ${advice}`.trim();
+    $("#finder").scrollIntoView({ block: "nearest" });
+  } catch (error) {
+    if (id === searchId) status.textContent = String(error);
+  }
+}
+
+$("#find-cover").onclick = () => {
+  const name = form.elements.title.value.trim();
+  if (!name) { $("#hint").textContent = "Saisis d’abord le nom du jeu."; return; }
+  $("#hint").textContent = "";
+  invoke("open_picker", { name }).catch(error => { $("#hint").textContent = String(error); });
+};
+window.__TAURI__.event.listen("cover-picked", ({ payload: url }) => {
+  if (!editor.open) return;
+  choose({ name: "", thumb: url, url });
+  $("#hint").textContent = "Clique sur Enregistrer pour garder cette jaquette.";
+  preview();
+  $("#preview").scrollIntoView({ block: "nearest" });
+});
+
+$("#find-official").onclick = () => {
+  $("#finder").hidden = false;
+  $("#cover-query").value = form.elements.title.value.trim();
+  findCovers();
+};
+$("#cover-search").onclick = findCovers;
+$("#cover-query").onkeydown = event => {
+  if (event.key !== "Enter") return;
+  event.preventDefault(); // sinon Entrée enregistrerait la fiche
+  findCovers();
+};
+
+form.addEventListener("submit", async event => {
+  if (event.submitter?.value !== "save" || !chosen) return;
+  event.preventDefault(); // la fiche reste ouverte jusqu'à la fin du téléchargement
+  const save = event.submitter, id = searchId;
+  if (save.disabled) return;
+  save.disabled = true;
+  $("#hint").textContent = "Téléchargement de la jaquette…";
+  try {
+    const path = await invoke("cover_from_url", { name: form.elements.title.value, url: chosen.url });
+    if (!editor.open || id !== searchId) return; // fermée entre-temps
+    form.elements.cover.value = path;
+    editor.close("save");
+  } catch (error) {
+    $("#hint").textContent = String(error);
+    $("#hint").scrollIntoView({ block: "nearest" });
+  } finally {
+    save.disabled = false;
+  }
+});
 
 async function useUrl() {
   const url = form.elements.url.value.trim();
@@ -255,6 +354,7 @@ async function useUrl() {
   $("#hint").textContent = "Téléchargement de l’image…";
   try {
     form.elements.cover.value = await invoke("cover_from_url", { name: form.elements.title.value, url });
+    choose(null);
     $("#hint").textContent = "";
     preview();
   } catch (error) {
@@ -263,13 +363,8 @@ async function useUrl() {
   submit.disabled = false;
 }
 
-$("#websearch").onclick = () => {
-  const name = form.elements.title.value.trim();
-  if (!name) { $("#hint").textContent = "Saisis d’abord le nom du jeu."; return; }
-  invoke("search_cover", { name }).catch(error => { $("#hint").textContent = String(error); });
-};
 form.elements.url.onchange = useUrl;
-form.elements.cover.onchange = preview;
+form.elements.cover.onchange = () => { choose(null); preview(); };
 $("#paste").onclick = async () => {
   try {
     form.elements.url.value = (await window.__TAURI__.clipboardManager.readText()).trim();

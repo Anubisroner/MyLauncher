@@ -3,6 +3,7 @@ mod config;
 mod covers;
 mod games;
 mod icon;
+mod picker;
 mod stores;
 mod updates;
 
@@ -28,8 +29,9 @@ fn main() {
             games::list_exes,
             games::open_key_page,
             covers::fetch_cover,
+            covers::find_covers,
             covers::cover_from_url,
-            covers::search_cover,
+            picker::open_picker,
             updates::check_update,
             updates::install_update
         ])

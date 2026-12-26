@@ -50,12 +50,19 @@
     <p id="exe-hint"></p>
     <label id="cand-row" hidden>Autres exécutables trouvés <select id="candidates"></select></label>
     <label>Jaquette <span><input name="cover"><button type="button" data-pick="cover">Parcourir</button></span></label>
-    <label for="url">Ou depuis Internet (URL)</label>
-    <button type="button" id="websearch">🔍 Trouver une jaquette sur Google Images</button>
-    <span class="row"><input id="url" name="url" placeholder="https://…"><button type="button" id="paste">Coller</button></span>
-    <p>Trouve une image (le bouton de recherche ouvre le navigateur), clic droit dessus, « Copier le lien de l’image », puis Coller.</p>
+    <span class="row" id="cover-tools"><button type="button" id="find-cover">🔍 Trouver une jaquette</button><button type="button" id="find-official">Steam et SteamGridDB</button></span>
+    <div id="finder" hidden>
+      <span class="row"><input id="cover-query" type="search" aria-label="Nom du jeu à chercher"><button type="button" id="cover-search">Chercher</button></span>
+      <p id="finder-status" role="status"></p>
+      <div id="covers"></div>
+    </div>
+    <details id="cover-link">
+      <summary>Utiliser le lien d’une image</summary>
+      <p>Trouve une image sur Internet, clic droit dessus, « Copier le lien de l’image », puis Coller.</p>
+      <span class="row"><input id="url" name="url" placeholder="https://…" aria-label="Lien de l’image"><button type="button" id="paste">Coller</button></span>
+    </details>
     <p id="hint" role="status"></p>
-    <img id="preview" alt="Aperçu de la jaquette" hidden>
+    <img id="preview" alt="Aperçu de la jaquette" referrerpolicy="no-referrer" hidden>
     <label class="check"><input type="checkbox" name="hidden"> Masquer ce jeu</label>
     <menu>
       <button value="save" class="primary">Enregistrer</button>
