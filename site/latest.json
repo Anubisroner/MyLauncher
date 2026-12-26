@@ -1,9 +1,21 @@
 {
-  "version": "0.9.0",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.9.0/MyLauncher-0.9.0.zip",
-  "sha256": "7b54e4221d122a0c0e23666475fa069560008e00d0d62c51b47feb3f3b883361",
-  "size": 8139776,
+  "version": "0.10.0",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.0/MyLauncher-0.10.0.zip",
+  "sha256": "f2ddbf711159fe630dce5690a9d5677336000d383612348d800296d27a38c7d1",
+  "size": 8201216,
   "history": [
+    {
+      "version": "0.10.0",
+      "date": "26/12/2026",
+      "notes": [
+        "Amélioration de la recherche de jaquettes, désormais intégrée à l'application."
+      ]
+    },
+    {
+      "version": "0.9.1",
+      "date": "26/12/2026",
+      "notes": []
+    },
     {
       "version": "0.9.0",
       "date": "23/12/2026",
