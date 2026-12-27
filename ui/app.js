@@ -243,6 +243,20 @@ document.querySelectorAll(".close").forEach(button => {
   button.onclick = () => button.closest("dialog").close("cancel");
 });
 
+// Clic dans le vide, autour d'une fenêtre : comme sa croix (sans effet si elle est désactivée, pendant une mise à jour).
+// Le clic doit commencer et finir dehors : sélectionner du texte en débordant ne ferme rien.
+document.querySelectorAll("dialog").forEach(dialog => {
+  const isOutside = event => {
+    const box = dialog.getBoundingClientRect();
+    return event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+  };
+  let startedOutside = false;
+  dialog.addEventListener("pointerdown", event => { startedOutside = isOutside(event); });
+  dialog.addEventListener("click", event => {
+    if (startedOutside && isOutside(event)) dialog.querySelector(".close").click();
+  });
+});
+
 function preview() {
   const path = form.elements.cover.value.trim();
   $("#preview").hidden = !path && !chosen;
