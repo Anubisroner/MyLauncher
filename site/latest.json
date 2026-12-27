@@ -1,9 +1,16 @@
 {
-  "version": "0.10.0",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.0/MyLauncher-0.10.0.zip",
-  "sha256": "f2ddbf711159fe630dce5690a9d5677336000d383612348d800296d27a38c7d1",
+  "version": "0.10.1",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.1/MyLauncher-0.10.1.zip",
+  "sha256": "e5e9c021c708d78f5bc3573e199270f460c57f9bdaf1d2c13dfc9ae53d5bc40d",
   "size": 8201216,
   "history": [
+    {
+      "version": "0.10.1",
+      "date": "28/12/2026",
+      "notes": [
+        "Les menus se ferment désormais d'un simple clic à l'extérieur."
+      ]
+    },
     {
       "version": "0.10.0",
       "date": "26/12/2026",
