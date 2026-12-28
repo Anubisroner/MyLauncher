@@ -1,6 +1,6 @@
 {
   "productName": "MyLauncher",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "identifier": "mylauncher",
   "build": { "frontendDist": "../ui" },
   "app": {

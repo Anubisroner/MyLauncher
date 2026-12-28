@@ -20,6 +20,7 @@ const ORDER = ["all", "recent", "steam", "epic", "ubisoft", "battlenet", "rockst
 
 let config = { folders: [], games: [] };
 let filter = "all", letter = null;
+let shown = []; // jeux affichés dans la grille : filtre, lettre et recherche compris
 
 // Barre d'état en bas de la fenêtre : un message à la fois, effacé après 12 s (sauf pendant un scan)
 let clearTimer;
@@ -69,29 +70,37 @@ function toast(game, text) {
 }
 
 /* ───── Grille et filtres ───── */
-function card(game) {
+// Jaquette du jeu, ou sa première lettre s'il n'en a pas
+function coverBox(game) {
   const cover = node("div", { className: "cover" }, game.name.charAt(0));
   if (game.cover) {
     const img = node("img", { src: convertFileSrc(game.cover), loading: "lazy", decoding: "async", alt: "" });
     img.onerror = () => img.replaceWith(game.name.charAt(0));
     cover.replaceChildren(img);
   }
+  return cover;
+}
+
+async function launch(game) {
+  const t = toast(game, "Lancement en cours…");
+  try {
+    await invoke("launch", { game });
+    game.last_played = Date.now();
+    save();
+    tabs();
+    t.done("C’est parti !");
+  } catch (error) {
+    t.done(String(error), "error", 7000);
+  }
+}
+
+function card(game) {
+  const cover = coverBox(game);
   if (game.check) cover.append(node("span", { className: "warn", textContent: "⚠", title: "Plusieurs exécutables possibles : vérifie celui-ci (clic droit)" }));
   return node("button", {
     className: "game",
     title: "Clic : lancer · Clic droit : modifier",
-    onclick: async () => {
-      const t = toast(game, "Lancement en cours…");
-      try {
-        await invoke("launch", { game });
-        game.last_played = Date.now();
-        save();
-        tabs();
-        t.done("C’est parti !");
-      } catch (error) {
-        t.done(String(error), "error", 7000);
-      }
-    },
+    onclick: () => launch(game),
     oncontextmenu: event => { event.preventDefault(); edit(game); },
   }, cover, node("span", {}, game.name));
 }
@@ -149,6 +158,7 @@ function render() {
   games = filter === "recent"
     ? games.sort((a, b) => b.last_played - a.last_played).slice(0, 24)
     : games.sort((a, b) => collator.compare(a.name, b.name));
+  shown = games;
   $("#grid").replaceChildren(...games.map(card));
 
   const empty = !active().length;
@@ -157,6 +167,25 @@ function render() {
   $("#total").textContent = empty ? "" : `${LABELS[filter] ?? filter} · ${games.length} jeu${games.length > 1 ? "x" : ""}`;
   if (empty) $("#grid").replaceChildren(welcome());
 }
+
+/* ───── Jeu au hasard : propose un jeu parmi ceux affichés, sans le lancer ───── */
+let drawn = null;
+
+function drawGame() {
+  if (!shown.length) { say("Aucun jeu à proposer ici : change de filtre ou de recherche."); return; }
+  const others = shown.filter(game => game !== drawn); // jamais deux fois de suite le même
+  const pool = others.length ? others : shown;
+  drawn = pool[Math.floor(Math.random() * pool.length)];
+  $("#random-cover").replaceChildren(coverBox(drawn));
+  $("#random-name").replaceChildren(node("span", { textContent: drawn.name, title: drawn.name }));
+  $("#random-from").textContent = $("#total").textContent;
+  $("#random-next").disabled = shown.length < 2;
+  if (!$("#random-modal").open) $("#random-modal").showModal();
+}
+
+$("#random").onclick = drawGame;
+$("#random-next").onclick = drawGame;
+$("#random-play").onclick = () => { $("#random-modal").close(); launch(drawn); };
 
 /* ───── Fiche d'un jeu ───── */
 function edit(game) {

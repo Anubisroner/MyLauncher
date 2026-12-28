@@ -13,6 +13,7 @@ Tous tes jeux PC dans une seule application Windows, rapide et sans installation
 - Détection des jeux Steam, Epic Games, Ubisoft Connect, Battle.net et Rockstar Games
 - Ajout de dossiers pour les jeux hors plateforme
 - Jaquettes automatiques, avec une clé SteamGridDB gratuite pour les jeux hors Steam
+- Jeu au hasard, parmi tous tes jeux ou la plateforme affichée
 - Recherche, filtres par plateforme et jeux récents
 - Navigation à la manette
 - Mises à jour intégrées
