@@ -1,9 +1,14 @@
 {
-  "version": "0.10.1",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.1/MyLauncher-0.10.1.zip",
-  "sha256": "e5e9c021c708d78f5bc3573e199270f460c57f9bdaf1d2c13dfc9ae53d5bc40d",
+  "version": "0.10.2",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.2/MyLauncher-0.10.2.zip",
+  "sha256": "2aaf4b56493d6f1cbf4a18d454765930072278da84fdef0928356b957ad4d3a3",
   "size": 8201216,
   "history": [
+    {
+      "version": "0.10.2",
+      "date": "28/12/2026",
+      "notes": []
+    },
     {
       "version": "0.10.1",
       "date": "28/12/2026",
