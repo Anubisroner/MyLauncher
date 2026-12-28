@@ -1,9 +1,16 @@
 {
-  "version": "0.10.2",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.2/MyLauncher-0.10.2.zip",
-  "sha256": "2aaf4b56493d6f1cbf4a18d454765930072278da84fdef0928356b957ad4d3a3",
+  "version": "0.10.3",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.10.3/MyLauncher-0.10.3.zip",
+  "sha256": "8e8028a607aea5fa8ade12032c2937c831502a2f6e2e8f1667737f23bec785fd",
   "size": 8201216,
   "history": [
+    {
+      "version": "0.10.3",
+      "date": "28/12/2026",
+      "notes": [
+        "Nouveau bouton « Jeu au hasard » : laissez MyLauncher choisir parmi vos jeux, selon le filtre affiché."
+      ]
+    },
     {
       "version": "0.10.2",
       "date": "28/12/2026",
