@@ -7,15 +7,16 @@ const editor = $("#editor"), form = editor.querySelector("form");
 const LABELS = { all: "Tous les jeux", recent: "Récents", steam: "Steam", epic: "Epic Games", ubisoft: "Ubisoft", battlenet: "Battle.net", rockstar: "Rockstar", other: "Autres", hidden: "Masqués" };
 // Thèmes : en ajouter un = une ligne ici et un bloc [data-theme] dans style.css.
 // `secret` = l'énigme de l'easter egg qui le débloque : elle s'affiche toute seule dans « À savoir ».
+// `season` = thème saisonnier : "on" le propose, "off" le retire de la liste. Se règle avec la case à cocher du Dev Tool.
 const THEMES = [
   { id: "xbox", label: "🎮 Xbox", logo: "logo.png" },
-  { id: "noel", label: "🎄 Noël", logo: "logo-noel.png", animated: true },
+  { id: "noel", label: "🎄 Noël", logo: "logo-noel.png", animated: true, season: "off" },
   { id: "matrix", label: "💊 Matrix", logo: "logo-matrix.png", animated: true, secret: "Pour qui parle tous les langages, la lumière se fait." },
   { id: "thunder", label: "⚡ Thunder", logo: "logo-thunder.png", animated: true, secret: "Qui cherche mon nom récolte la tempête." },
   { id: "fire", label: "🌋 Anniversary", logo: "logo-fire.png", animated: true, secret: "Quarante coups auront servi à le forger." },
 ];
 const isUnlocked = id => (config.unlocked ?? []).includes(id);
-const availableThemes = () => THEMES.filter(theme => !theme.secret || isUnlocked(theme.id));
+const availableThemes = () => THEMES.filter(theme => theme.season !== "off" && (!theme.secret || isUnlocked(theme.id)));
 const currentTheme = () => availableThemes().find(theme => theme.id === config.theme) ?? THEMES[0];
 const LOGOS = ["steam", "epic", "ubisoft", "battlenet", "rockstar"]; // onglets affichés avec leur logo (ui/logos/)
 const ORDER = ["all", "recent", "steam", "epic", "ubisoft", "battlenet", "rockstar", "other", "hidden"];
