@@ -1,9 +1,17 @@
 {
-  "version": "0.11.1",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.11.1/MyLauncher-0.11.1.zip",
-  "sha256": "799b363348344a44f7c574d1eae0a942938c509cbf151d4393837d9c6fa27893",
+  "version": "0.11.2",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.11.2/MyLauncher-0.11.2.zip",
+  "sha256": "e7e4febc9e583c09585c714a7f4bc3b3c33bda062e271ed64b0f89b3a771a204",
   "size": 9204736,
   "history": [
+    {
+      "version": "0.11.2",
+      "date": "31/12/2026",
+      "notes": [
+        "Le menu « À savoir » fait peau neuve, avec un onglet dédié aux easter eggs.",
+        "Toutes les nouveautés sont désormais consultables, classées par jour."
+      ]
+    },
     {
       "version": "0.11.1",
       "date": "31/12/2026",
