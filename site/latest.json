@@ -1,9 +1,16 @@
 {
-  "version": "0.11.0",
-  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.11.0/MyLauncher-0.11.0.zip",
-  "sha256": "fc0eed84faf53be8980f211f63a097a1b85b351b07002e8ffcf1348a6e4b32b4",
+  "version": "0.11.1",
+  "url": "https://github.com/Anubisroner/MyLauncher/releases/download/v0.11.1/MyLauncher-0.11.1.zip",
+  "sha256": "799b363348344a44f7c574d1eae0a942938c509cbf151d4393837d9c6fa27893",
   "size": 9204736,
   "history": [
+    {
+      "version": "0.11.1",
+      "date": "31/12/2026",
+      "notes": [
+        "Thème saisonnier retiré."
+      ]
+    },
     {
       "version": "0.11.0",
       "date": "31/12/2026",
