@@ -7,6 +7,7 @@ fn bytes(theme: &str) -> (&'static [u8], &'static [u8], &'static str) {
     match theme {
         "matrix" => (&include_bytes!("../icons/icon-matrix.png")[..], &include_bytes!("../icons/icon-matrix.ico")[..], "icon-matrix.ico"),
         "thunder" => (&include_bytes!("../icons/icon-thunder.png")[..], &include_bytes!("../icons/icon-thunder.ico")[..], "icon-thunder.ico"),
+        "fire" => (&include_bytes!("../icons/icon-fire.png")[..], &include_bytes!("../icons/icon-fire.ico")[..], "icon-fire.ico"),
         "noel" => (&include_bytes!("../icons/icon-noel.png")[..], &include_bytes!("../icons/icon-noel.ico")[..], "icon-noel.ico"),
         _ => (&include_bytes!("../icons/icon.png")[..], &include_bytes!("../icons/icon.ico")[..], "icon.ico"),
     }

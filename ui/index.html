@@ -9,6 +9,8 @@
 <body>
 <canvas id="matrix" aria-hidden="true"></canvas>
 <canvas id="thunder" aria-hidden="true"></canvas>
+<canvas id="fire" aria-hidden="true"></canvas>
+<canvas id="embers" aria-hidden="true"></canvas>
 <div id="snow" aria-hidden="true"><i></i><i></i></div>
 <div id="titlebar" data-tauri-drag-region>
   <button id="logo" title="À propos de MyLauncher"><img class="app-logo" src="logo.png" alt="À propos"></button>
@@ -26,6 +28,7 @@
   <button id="refresh" title="Actualiser"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg></span><span class="lbl">Actualiser</span></button>
   <button id="settings" title="Réglages"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="lbl">Réglages</span></button>
   <button data-support title="Support"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg></span><span class="lbl">Support</span></button>
+  <button id="ring" aria-label="Anneau"><img src="ring.webp" alt="" draggable="false"><img src="ring-lit.webp" alt="" draggable="false"></button>
   <footer class="brand">My<b>Launcher</b></footer>
 </aside>
 <main>
@@ -168,20 +171,42 @@
   <p id="secret-text"></p>
   <button type="button" class="primary" id="secret-go">Activer le thème</button>
 </dialog>
+<dialog id="birthday">
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
+  <svg class="medal" viewBox="0 0 240 240" role="img" aria-label="40 ans">
+    <defs>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1b8"/><stop offset=".3" stop-color="#e2a93a"/><stop offset=".55" stop-color="#9a6212"/><stop offset=".8" stop-color="#f3c65a"/><stop offset="1" stop-color="#a86d18"/></linearGradient>
+      <linearGradient id="gold-text" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".5" stop-color="#ffc04d"/><stop offset="1" stop-color="#e0701a"/></linearGradient>
+      <path id="motto" d="M120 120m-87 0a87 87 0 1 1 174 0a87 87 0 1 1-174 0"/>
+    </defs>
+    <circle class="band" cx="120" cy="120" r="93"/>
+    <circle class="edge" cx="120" cy="120" r="111"/>
+    <circle class="edge" cx="120" cy="120" r="75"/>
+    <text class="motto"><textPath href="#motto" textLength="540">ANUBISRONER · QUARANTE ANS · MYLAUNCHER ·</textPath></text>
+    <text class="forty" x="120" y="138">40</text>
+    <text class="years" x="122" y="164">ANS</text>
+  </svg>
+  <h2>40 ans d'Anubisroner</h2>
+  <p>Quarante ans au compteur, et toujours prêt pour la prochaine partie !</p>
+  <button type="button" class="primary" id="party" autofocus>🎉 Encore des confettis</button>
+</dialog>
 <dialog id="info-modal">
   <button type="button" class="close" title="Fermer" aria-label="Fermer">✕</button>
   <h2>À savoir</h2>
-  <ul>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="tips">Infos</button>
+    <button type="button" role="tab" data-tab="eggs">✦ Easter eggs</button>
+  </div>
+  <section data-panel="tips"><ul>
     <li><b>Aucun identifiant demandé.</b> Par sécurité et par transparence, MyLauncher ne te demande jamais tes identifiants Steam, Epic, Ubisoft, Battle.net ou Rockstar : il repère seulement les jeux installés sur ton PC.</li>
     <li><b>Clic droit sur une jaquette.</b> Ouvre la fiche du jeu : nom, jaquette, plateforme, masquer ou retirer.</li>
     <li><b>Battle.net.</b> Pour la même raison, le raccourci ouvre la page du jeu dans Battle.net sans le lancer directement : il reste à cliquer sur « Jouer ».</li>
-  </ul>
-  <section class="eggs">
-    <h3>✦ Easter eggs</h3>
-    <ol class="hints">
-      <li>Pour qui parle tous les langages, la lumière se fait.</li>
-      <li>Qui cherche mon nom récolte la tempête.</li>
-    </ol>
+  </ul></section>
+  <section data-panel="eggs">
+    <p>Chaque énigme cache un thème et ouvre la suivante.</p>
+    <div class="score"><progress id="eggs-bar"></progress><span id="eggs-count"></span></div>
+    <div id="eggs"></div>
   </section>
 </dialog>
 <dialog id="update-modal">

@@ -49,7 +49,7 @@ aside button { display:flex; align-items:center; gap:16px; padding:12px 14px; bo
 .ico { width:1.3em; text-align:center; }
 aside button .ico { flex:none; display:grid; place-items:center; width:20px; height:20px; opacity:.92; }
 aside button .ico svg { display:block; width:20px; height:20px; }
-aside footer { margin-top:auto; padding:12px 8px 0; }
+aside footer { margin-top:auto; padding:12px 8px 0; cursor:default; user-select:none; }
 
 main { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
 
@@ -250,14 +250,27 @@ menu { display:flex; flex-direction:row-reverse; justify-content:flex-start; gap
 #secret-modal .primary { justify-self:center; margin-top:4px; }
 
 #info-modal { max-height:calc(100vh - 40px); }
+#info-modal section { display:grid; align-content:start; gap:12px; height:330px; margin-top:6px; padding-right:6px; overflow:auto; } /* même taille d'un onglet à l'autre */
 #info-modal ul { display:grid; gap:12px; }
 #info-modal li { display:block; padding-left:14px; border-left:2px solid var(--accent); font-size:14px; line-height:1.5; color:var(--muted); }
 #info-modal li b { color:var(--text); }
-#info-modal .eggs { display:grid; align-content:start; gap:12px; margin-top:4px; padding:12px 14px; border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent); border-radius:12px; background:color-mix(in srgb,var(--accent) 6%,transparent); }
-#info-modal h3 { margin:0 0 8px; font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
-#info-modal .hints { display:grid; gap:6px; padding:0 0 0 22px; font-size:14px; line-height:1.5; font-style:italic; }
-#info-modal .hints li { display:list-item; padding:0; border:0; }
-#info-modal .hints li::marker { color:var(--accent); font-style:normal; font-weight:600; }
+/* Easter eggs : la liste défile quand elle s'allonge */
+.score { display:flex; align-items:center; gap:12px; font-size:13px; font-weight:600; color:var(--accent); }
+.score progress { flex:1; height:6px; accent-color:var(--accent); }
+#eggs { display:grid; gap:8px; }
+#eggs article { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:14px; padding:10px 14px; border:1px dashed #ffffff26; border-radius:12px; }
+#eggs .found { border:1px solid color-mix(in srgb,var(--accent) 55%,transparent); background:color-mix(in srgb,var(--accent) 8%,transparent); }
+#eggs .locked { opacity:.45; }
+#eggs .locked .mystery { font-size:17px; filter:grayscale(1); }
+#eggs img { width:44px; }
+.mystery { display:grid; place-items:center; width:44px; height:44px; border-radius:12px; background:#ffffff12; font-size:22px; font-weight:700; color:var(--muted); }
+#eggs strong { font-size:14px; }
+#eggs p { font-size:13px; font-style:italic; line-height:1.4; }
+
+/* Easter egg de la forge (forge, dans effects.js) : étincelles et nombre de coups */
+.spark, .blows { position:fixed; z-index:20; pointer-events:none; }
+.spark { width:5px; height:5px; border-radius:50%; background:#fff3cf; box-shadow:0 0 6px 2px #ffb347, 0 0 14px 4px #ff5a00aa; }
+.blows { font-size:24px; font-weight:800; white-space:nowrap; color:#ffd98a; text-shadow:0 0 4px #000, 0 0 14px #ff5a00; }
 
 /* ───── 9. Petits écrans (console portable, laptop) ───── */
 @media (max-width:900px) {
@@ -303,8 +316,9 @@ menu { display:flex; flex-direction:row-reverse; justify-content:flex-start; gap
 
 /* ───── 10. Thèmes ───── */
 /* Décors animés : affichés seulement par leur thème */
-#snow, #matrix, #thunder { display:none; position:fixed; inset:0; pointer-events:none; }
-#matrix, #thunder { width:100%; height:100%; }
+#ring { display:none; }
+#snow, #matrix, #thunder, #fire, #embers { display:none; position:fixed; inset:0; pointer-events:none; }
+#matrix, #thunder, #fire, #embers { width:100%; height:100%; }
 
 /* Noël (repris par le site : site/style.css) */
 [data-theme=noel] { --bg:#0a0f1c; --panel:#161b2c; --accent:#ffd36b; --glow:#d4202f77; }
@@ -358,6 +372,55 @@ menu { display:flex; flex-direction:row-reverse; justify-content:flex-start; gap
 [data-theme=thunder] nav button[aria-pressed=true] { background:#3fa9ff26; color:#bfe2ff; box-shadow:0 0 10px var(--glow); }
 [data-theme=thunder] .game:hover .cover, [data-theme=thunder] .game:focus-visible .cover { box-shadow:0 0 26px #3fa9ffaa; }
 [data-theme=thunder] dialog { border:1px solid #3fa9ff33; box-shadow:0 0 30px #3fa9ff22; }
+
+/* Anniversary : bronze, or et lave. Le décor est animé par volcano (effects.js) */
+[data-theme=fire] { --bg:#0b0605; --panel:#1a0f0a; --text:#f8ead0; --muted:#c0a27c; --accent:#ffb347; --glow:#ff6a1a77; --gold:#c8923e; --serif:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif; }
+[data-theme=fire] #fire { display:block; z-index:-1; }
+[data-theme=fire] #embers { display:block; z-index:5; mix-blend-mode:screen; }
+[data-theme=fire] body { background:var(--bg); }
+[data-theme=fire] #titlebar { position:relative; background:linear-gradient(180deg,#2a170d,#120907); border-bottom:1px solid var(--gold); box-shadow:0 2px 22px #ff5a0055; }
+[data-theme=fire] #titlebar #search { border:1px solid #c8923e55; background:#0b0605cc; }
+[data-theme=fire] #titlebar #logo img { width:42px; filter:drop-shadow(0 0 7px #ff6a1a99); }
+[data-theme=fire] #logo { padding:0 8px; }
+[data-theme=fire] aside { background:linear-gradient(160deg,#2b180ff0,#140b08f0 45%,#1f100af0); border:1px solid var(--gold); border-radius:6px;
+  box-shadow:inset 0 0 0 3px #140b08, inset 0 0 0 4px #c8923e66, inset 0 -90px 70px -50px #ff4d0040, 0 0 26px #ff5a0033; }
+[data-theme=fire] aside button { font-family:var(--serif); font-size:17px; }
+[data-theme=fire] aside button:hover { background:linear-gradient(90deg,#ff7a1f38,transparent); color:#ffe2a8; }
+[data-theme=fire] aside .ico { color:var(--accent); }
+/* Anneau du panneau de gauche : la gravure s'allume au survol. Le curseur ne change pas : le clic est une surprise. */
+[data-theme=fire] #ring { display:grid; width:176px; margin:auto; padding:0; background:none; cursor:default; transition:filter .5s; }
+#ring img { grid-area:1/1; width:100%; }
+#ring img + img { opacity:0; transition:opacity .5s; }
+#ring:hover { filter:drop-shadow(0 0 14px #ff7a1fcc); }
+#ring:hover img + img { opacity:1; }
+@media (max-width:900px), (max-height:640px) { [data-theme=fire] #ring { display:none; } }
+/* Fenêtre des 40 ans */
+#birthday { width:min(400px,90vw); }
+#birthday[open] { display:grid; justify-items:center; gap:12px; text-align:center; }
+#confetti { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
+#birthday h2 { font-size:26px; text-shadow:0 0 18px #ff6a1aaa; }
+#birthday p { line-height:1.5; }
+.medal { width:230px; filter:drop-shadow(0 0 16px #ff7a1f88); }
+.medal text { font-family:var(--serif); font-weight:700; }
+.medal .band { fill:none; stroke:url(#gold); stroke-width:36; }
+.medal .edge { fill:none; stroke:#fff0b8; stroke-width:1.6; opacity:.8; }
+.medal .motto { font-size:18px; fill:#4a2506; }
+.medal .forty { font-size:84px; text-anchor:middle; fill:url(#gold-text); }
+.medal .years { font-size:20px; letter-spacing:5px; text-anchor:middle; fill:#ffc04d; }
+[data-theme=fire] .brand { font-family:var(--serif); font-style:normal; letter-spacing:.02em; text-shadow:0 0 18px #ff6a1aaa; }
+[data-theme=fire] .brand b { background-image:linear-gradient(180deg,#fff0c0,#ffb347 45%,#c4480c); }
+[data-theme=fire] nav { background:#140b08cc; box-shadow:inset 0 0 0 1px #c8923e40; }
+[data-theme=fire] nav button[aria-pressed=true], [data-theme=fire] .primary { background:linear-gradient(180deg,#ffd98a,#f08a24 48%,#a8390a); color:#220c02; font-weight:700; box-shadow:0 0 16px #ff6a1a88, inset 0 1px 0 #fff3cf; }
+[data-theme=fire] .primary:hover { filter:brightness(1.1); }
+[data-theme=fire] #total, [data-theme=fire] #letters button, [data-theme=fire] .game > span { text-shadow:0 1px 3px #000, 0 0 8px #000; }
+[data-theme=fire] .cover { background:linear-gradient(160deg,#2b180f,#120907); border-color:#c8923e80; color:var(--gold); font-family:var(--serif); box-shadow:0 6px 18px #000a; }
+[data-theme=fire] .game:hover .cover, [data-theme=fire] .game:focus-visible .cover, [data-theme=fire] .game.pad .cover { outline-color:#ffcf70; box-shadow:0 0 10px #ffd27a, 0 0 38px #ff5a00, 0 14px 40px #ff3c0066; }
+[data-theme=fire] dialog { background:linear-gradient(170deg,#2a170e,#130a07 40%,#1d0f09); border:1px solid var(--gold); border-radius:8px; box-shadow:inset 0 0 0 3px #130a07, inset 0 0 0 4px #c8923e55, 0 0 60px #ff4d0055; }
+[data-theme=fire] dialog::backdrop { background:#0a0201b8; }
+[data-theme=fire] dialog h2 { font-family:var(--serif); color:#ffd98a; }
+[data-theme=fire] #editor menu { background:#1a0e09; box-shadow:0 -1px 0 #c8923e40; }
+[data-theme=fire] #statusbar, [data-theme=fire] .toast { background:#1a0f0aee; border-color:#c8923e80; }
+[data-theme=fire] .welcome { background:radial-gradient(ellipse 80% 60% at 50% 0,var(--glow),transparent 70%), #140b08d9; border-color:var(--gold); }
 
 /* Case « Activer les animations » décochée */
 [data-animations=off] :is(#snow i, #random-cover .cover, .toast, .toast .bar, .welcome .hero, #signature, #statusbar .progress) { animation:none !important; }

@@ -5,12 +5,14 @@ const { open } = window.__TAURI__.dialog;
 const $ = selector => document.querySelector(selector);
 const editor = $("#editor"), form = editor.querySelector("form");
 const LABELS = { all: "Tous les jeux", recent: "Récents", steam: "Steam", epic: "Epic Games", ubisoft: "Ubisoft", battlenet: "Battle.net", rockstar: "Rockstar", other: "Autres", hidden: "Masqués" };
-// Thèmes : en ajouter un = une ligne ici et un bloc [data-theme] dans style.css. `secret` = à débloquer par un easter egg.
+// Thèmes : en ajouter un = une ligne ici et un bloc [data-theme] dans style.css.
+// `secret` = l'énigme de l'easter egg qui le débloque : elle s'affiche toute seule dans « À savoir ».
 const THEMES = [
   { id: "xbox", label: "🎮 Xbox", logo: "logo.png" },
   { id: "noel", label: "🎄 Noël", logo: "logo-noel.png", animated: true },
-  { id: "matrix", label: "💊 Matrix", logo: "logo-matrix.png", animated: true, secret: true },
-  { id: "thunder", label: "⚡ Thunder", logo: "logo-thunder.png", animated: true, secret: true },
+  { id: "matrix", label: "💊 Matrix", logo: "logo-matrix.png", animated: true, secret: "Pour qui parle tous les langages, la lumière se fait." },
+  { id: "thunder", label: "⚡ Thunder", logo: "logo-thunder.png", animated: true, secret: "Qui cherche mon nom récolte la tempête." },
+  { id: "fire", label: "🌋 Anniversary", logo: "logo-fire.png", animated: true, secret: "Quarante coups auront servi à le forger." },
 ];
 const isUnlocked = id => (config.unlocked ?? []).includes(id);
 const availableThemes = () => THEMES.filter(theme => !theme.secret || isUnlocked(theme.id));
@@ -515,13 +517,16 @@ function listFolders() {
     }))));
 }
 
-let currentTab = "folders";
+let currentTab = "folders"; // onglet ouvert dans les Réglages
 
+// Onglets d'une fenêtre (Réglages, À savoir)
 function showTab(name) {
-  currentTab = name;
-  $("#save-prefs").textContent = name === "theme" ? "Terminé" : "Enregistrer et actualiser";
-  document.querySelectorAll("[data-tab]").forEach(tab => { tab.ariaSelected = String(tab.dataset.tab === name); });
-  document.querySelectorAll("[data-panel]").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+  const dialog = $(`[data-tab="${name}"]`).closest("dialog");
+  if (dialog.id === "prefs") currentTab = name;
+  $("#save-prefs").textContent = currentTab === "theme" ? "Terminé" : "Enregistrer et actualiser";
+  dialog.querySelectorAll("[data-tab]").forEach(tab => { tab.ariaSelected = String(tab.dataset.tab === name); });
+  dialog.querySelectorAll("[data-panel]").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+  if (name === "eggs") revealEgg();
 }
 
 function applyTheme() {
@@ -538,6 +543,7 @@ function applyTheme() {
   invoke("set_app_icon", { theme: theme.id }).catch(() => {});
   rain.set(theme.id === "matrix", animations);
   storm.set(theme.id === "thunder", animations);
+  volcano.set(theme.id === "fire", animations);
 }
 
 function openPrefs() {
@@ -645,7 +651,51 @@ $("#show-notes").onclick = async () => {
   } finally { button.disabled = false; }
 };
 
-$("#info").onclick = () => $("#info-modal").showModal();
+// À savoir : les infos, et une carte par easter egg. La première énigme est lisible d'emblée.
+// Les suivantes se dévoilent une à une (config.revealed) : à la visite de l'onglet, quand les précédentes sont trouvées.
+const EGGS = THEMES.filter(theme => theme.secret);
+const currentEgg = () => EGGS.find(theme => !isUnlocked(theme.id));
+const isRevealed = id => id === EGGS[0].id || (config.revealed ?? []).includes(id);
+const isPlayable = id => currentEgg()?.id === id && isRevealed(id);
+
+function eggCard({ id, label, logo, secret }) {
+  if (isUnlocked(id)) return node("article", { className: "found" }, node("img", { src: logo, alt: "" }), node("div", {}, node("strong", {}, label), node("p", {}, secret)));
+  const locked = !isPlayable(id);
+  return node("article", { className: locked ? "locked" : "" }, node("span", { className: "mystery" }, locked ? "🔒" : "?"),
+    node("div", {}, node("strong", {}, locked ? "Énigme verrouillée" : "À découvrir"), node("p", {}, locked ? "Trouve d’abord la précédente." : secret)));
+}
+function listEggs() {
+  const found = EGGS.filter(theme => isUnlocked(theme.id)).length;
+  $("#eggs-bar").max = EGGS.length;
+  $("#eggs-bar").value = found;
+  $("#eggs-count").textContent = `${found} / ${EGGS.length}`;
+  $("#eggs").replaceChildren(...EGGS.map(eggCard));
+}
+// Le cadenas tremble, puis la carte se retourne sur l'énigme
+async function revealEgg() {
+  const egg = currentEgg(), animate = config.animations ?? true;
+  if (!egg || isRevealed(egg.id)) return;
+  const card = $("#eggs").children[EGGS.indexOf(egg)];
+  card.scrollIntoView({ block: "nearest" });
+  if (animate) {
+    const shake = [0, -9, 9, -9, 9, 0].map(angle => ({ transform: `rotate(${angle}deg)` }));
+    await card.querySelector(".mystery").animate(shake, { duration: 450, delay: 500 }).finished;
+    await card.animate([{ transform: "none" }, { transform: "perspective(600px) rotateX(90deg)" }], { duration: 200, easing: "ease-in" }).finished;
+  }
+  if (!card.offsetParent) return; // onglet quitté entre-temps : ce sera pour la prochaine visite
+  config.revealed = [...(config.revealed ?? []), egg.id];
+  save();
+  const riddle = eggCard(egg);
+  card.replaceWith(riddle);
+  if (animate) riddle.animate([
+    { transform: "perspective(600px) rotateX(-90deg)", boxShadow: "0 0 0 var(--accent)" },
+    { transform: "none", boxShadow: "0 0 26px var(--accent)", offset: .35 },
+    { transform: "none", boxShadow: "0 0 0 transparent" },
+  ], { duration: 1100, easing: "ease-out" });
+}
+$("#info").onclick = () => { listEggs(); showTab("tips"); $("#info-modal").showModal(); };
+// Indice de l'énigme de la forge, une fois dévoilée : une lueur très brève sur le nom
+$("#info-modal").onclose = () => { if (isPlayable("fire")) forge.glimmer($("aside .brand")); };
 
 // Support : le formulaire lui-même est géré par support.js
 document.querySelectorAll("[data-support]").forEach(button => {
@@ -687,6 +737,22 @@ $("#secret-go").onclick = () => {
   config.theme = unlocking; applyTheme(); save();
   $("#secret-modal").close();
 };
+
+// Easter egg : quatre clics sur le nom « MyLauncher », en bas du menu. Chacun vaut dix coups de marteau.
+// Sans effet tant que son énigme n'est pas dévoilée.
+let blows = 0;
+$("aside .brand").onclick = event => {
+  if (!isPlayable("fire") || blows === 40) return; // à 40, le thème est en train d'apparaître
+  blows += 10;
+  forge.strike(event.clientX, event.clientY, `${blows} coups`, blows === 40, config.animations ?? true);
+  if (blows === 40) setTimeout(() => { blows = 0; unlock("fire"); }, 900); // le temps de voir le dernier coup
+};
+
+// Anneau du thème Anniversary : ouvre la fenêtre des 40 ans
+const party = () => { if (config.animations ?? true) confetti.start(); };
+$("#ring").onclick = () => { $("#birthday").showModal(); party(); };
+$("#party").onclick = party;
+$("#birthday").onclose = () => confetti.stop();
 
 $("#logo").onclick = async () => {
   langs.forEach(span => span.classList.remove("lit"));
