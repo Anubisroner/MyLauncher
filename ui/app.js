@@ -582,14 +582,25 @@ $("#theme").onchange = event => { config.theme = event.target.value; applyTheme(
 $("#animations").onchange = event => { config.animations = event.target.checked; applyTheme(); save(); };
 
 /* ───── Mises à jour et nouveautés ───── */
+// Patch notes regroupés par jour, du plus récent au plus ancien. Les dates arrivent sous la forme « 31/12/2026 ».
+function notesByDay(releases) {
+  const sortable = date => date.split("/").reverse().join("-");
+  const readable = date => {
+    const day = new Date(`${sortable(date)}T12:00`);
+    return isNaN(day) ? date || "Date inconnue" : day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  };
+  const days = Map.groupBy(releases, release => release.date);
+  return [...days.keys()].sort((a, b) => sortable(b).localeCompare(sortable(a))).map(date => node("section", {},
+    node("h3", {}, readable(date)),
+    ...days.get(date).map(({ version, notes }) => node("div", { className: "release" },
+      node("span", {}, version), node("ul", {}, ...notes.map(line => node("li", {}, line)))))));
+}
+
 function showUpdate(info) {
   const modal = $("#update-modal"), text = $("#update-text"), bar = $("#update-bar"), notes = $("#patchnotes");
   const buttons = modal.querySelectorAll("#update-now, .close");
   text.textContent = `La version ${info.latest} est disponible (tu utilises la ${info.current}).`;
-  // Patch notes de chaque version manquée, de la plus récente à la plus ancienne
-  notes.replaceChildren(...info.releases.filter(release => release.notes.length).map(release => node("div", {},
-    node("h3", { textContent: release.date ? `${release.version} — ${release.date}` : release.version }),
-    node("ul", {}, ...release.notes.map(line => node("li", { textContent: line }))))));
+  notes.replaceChildren(...notesByDay(info.releases)); // toutes les versions manquées
   notes.hidden = !notes.children.length;
   bar.hidden = true;
   buttons.forEach(button => { button.disabled = false; });
@@ -634,18 +645,16 @@ async function checkUpdate(quiet = false) {
 }
 
 $("#check-update").onclick = () => checkUpdate();
-// Revoir le patch note de la version installée
+// Revoir les nouveautés de la version installée et de toutes les précédentes
 $("#show-notes").onclick = async () => {
-  const button = $("#show-notes"), body = $("#notes-body");
+  const button = $("#show-notes");
   button.disabled = true;
   try {
-    const { installed, current } = await invoke("check_update");
-    $("#notes-title").textContent = installed ? `Nouveautés de la ${installed.version}` : "Nouveautés";
-    body.replaceChildren(installed
-      ? node("ul", {}, ...installed.notes.map(line => node("li", { textContent: line })))
-      : node("p", { textContent: `Pas de nouveautés enregistrées pour la version ${current}.` }));
+    const { history } = await invoke("check_update");
+    $("#notes-body").replaceChildren(...history.length ? notesByDay(history) : [node("p", {}, "Pas encore de nouveautés enregistrées.")]);
     $("#about").close();
     $("#notes-modal").showModal();
+    $("#notes-body").scrollTop = 0;
   } catch (error) {
     $("#update").textContent = String(error);
     $("#update").dataset.state = "error";
@@ -790,8 +799,9 @@ $("#zoom").onchange = save;
 
 let searchTimer;
 $("#search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 90); }; // pas de rendu à chaque frappe
-// Easter egg : le nom du créateur dans la recherche, puis Entrée
+// Easter egg : le nom du créateur dans la recherche, puis Entrée. Sans effet tant que son énigme n'est pas dévoilée.
 $("#search").onkeydown = event => {
+  if (!isUnlocked("thunder") && !isPlayable("thunder")) return;
   if (event.key !== "Enter" || !["anubisroner", "@nubi$roner"].includes($("#search").value.trim().toLowerCase())) return;
   event.preventDefault(); // sinon l'Entrée « clique » aussitôt sur le bouton qui prend le focus dans la modale
   $("#search").value = ""; $("#search").blur(); render();

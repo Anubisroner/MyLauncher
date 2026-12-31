@@ -27,8 +27,8 @@ pub struct UpdateInfo {
     sha256: Option<String>,
     /// Patch notes des versions plus récentes que celle installée, de la plus récente à la plus ancienne.
     releases: Vec<Release>,
-    /// Patch note de la version installée (ou, à défaut, de la plus récente qui ne la dépasse pas).
-    installed: Option<Release>,
+    /// Patch notes de la version installée et de toutes les précédentes, dans le même ordre.
+    history: Vec<Release>,
 }
 
 struct Manifest {
@@ -96,9 +96,9 @@ pub async fn check_update(app: AppHandle) -> Result<UpdateInfo, String> {
     let m = parse_manifest(&body).ok_or("latest.json illisible (version introuvable)")?;
     let mut sorted = m.history;
     sorted.sort_by(|a, b| parts(&b.version).cmp(&parts(&a.version)));
-    let installed = sorted.iter().find(|r| !is_newer(&r.version, &current) && !r.notes.is_empty()).cloned();
-    let releases: Vec<Release> = sorted.into_iter().filter(|r| is_newer(&r.version, &current)).collect();
-    Ok(UpdateInfo { newer: is_newer(&m.version, &current), current, latest: m.version, url: m.url, sha256: m.sha256, releases, installed })
+    sorted.retain(|r| !r.notes.is_empty());
+    let (releases, history): (Vec<Release>, Vec<Release>) = sorted.into_iter().partition(|r| is_newer(&r.version, &current));
+    Ok(UpdateInfo { newer: is_newer(&m.version, &current), current, latest: m.version, url: m.url, sha256: m.sha256, releases, history })
 }
 
 fn hex(bytes: &[u8]) -> String {
